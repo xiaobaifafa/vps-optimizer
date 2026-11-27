@@ -15,7 +15,7 @@ def extract_log_metadata(texts):
   except ValueError: pass
  return {"network_quality_report_url":url.group(0) if url else None,"upload_failed":bool(re.search(r"Insert failed|HTTP[/ ]?5[0-9][0-9]",joined,re.I)),"report_timestamp":report_time}
 def parse_zip_archive(archive):
- data={}; logs={}; total=0; infos=archive.infolist()
+ data={}; logs={}; total=0; actual_total=0; infos=archive.infolist()
  if len(infos)>MAX_FILES: return {"source":"nodequality","format":"zip","data":{},"warnings":["压缩包文件数量超过安全限制"]}
  for info in infos:
   name=info.filename; parts=Path(name).parts
