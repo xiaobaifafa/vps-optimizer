@@ -7,7 +7,7 @@ generate_report(){
   [[ -f "$RUN_DIR/host-after.json" ]] && after_host="$RUN_DIR/host-after.json"
   [[ -f "$RUN_DIR/network-probe-after.json" ]] && after_probe="$RUN_DIR/network-probe-after.json"
   local journal="$BASE_DIR/transactions/$RUN_ID/journal.json"
-  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$before_probe" "$after_host" "$after_probe" "$journal" "$RUN_DIR/approved-plan.json"
+  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$before_probe" "$after_host" "$after_probe" "$journal" "$RUN_DIR/approved-plan.json" "$RUN_DIR/apply.log"
 }
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
@@ -31,13 +31,15 @@ interactive_run(){
   local approved_count
   approved_count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("approved",[])))' "$RUN_DIR/approved-plan.json")"
   if (( approved_count > 0 )); then
-    if ! apply_approved_plan "$RUN_DIR/approved-plan.json"; then
+    if ! apply_approved_plan "$RUN_DIR/approved-plan.json" >"$RUN_DIR/apply.log" 2>&1; then
+      cat "$RUN_DIR/apply.log"
       warn '优化执行失败；执行器已尝试恢复原值，正在采集当前状态并生成失败报告。'
       collect_host "$RUN_DIR/host-after.json" || warn '失败后的本机状态采集也未完成'
       generate_report "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/diagnosis.json" "$RUN_DIR/identity.json" "$RUN_DIR/final-report.md"
       log "优化未完成。失败报告：$RUN_DIR/final-report.md"
       return 1
     fi
+    cat "$RUN_DIR/apply.log"
     collect_host "$RUN_DIR/host-after.json"
     if [[ -f "$RUN_DIR/network-probe.json" ]]; then
       printf '\n已执行配置调整，是否进行相同目标的优化后 ICMP 复测？[YES/NO]：'
