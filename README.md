@@ -29,7 +29,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 ## 当前实现
 
 - 本机信息采集：系统、内核、虚拟化、CPU、内存、公网 IP、网卡、拥塞控制能力。
-- 资源采集：load average、uptime、Swap、文件系统空间、进程数量、网卡累计错误/丢弃计数、TCP 累计统计、失败 systemd 单元和 OOM 关键词计数（可用时）。
+- 资源采集：load average、uptime、Swap、文件系统空间、进程数量、文件描述符限制、网卡累计错误/丢弃计数、TCP/Conntrack 统计、PSI、CPU steal/iowait、磁盘 1 秒延迟采样、失败 systemd 单元和 OOM 关键词计数（可用时）。
 - NodeQuality 输入：通过签名记录 API 解析分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件；API 不可用时保存 HTML 作为未验证来源，支持导入浏览器导出的 record JSON。自动模式会在清理 BenchOS 前保留原始 JSON、日志和 ZIP，供优化猫直接分析。
 - 报告安全：不执行分享页 HTML；没有可信结构化数据时明确标记无法解析。
 - 身份核验：要求公网 IPv4 加 CPU 型号或核心数至少两个独立信号匹配，并检查 NodeQuality 测试时间；超过 30 天、时间未知或身份不匹配时不信任报告。
@@ -42,7 +42,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 
 - **本分支不应直接用于生产 VPS，尚未完成真实 VPS 实测。**
 - NodeQuality 官方脚本将测试结果 ZIP 上传到其服务端，并清理临时目录；自动模式会验证固定 commit 的启动脚本，固定仓库内组件版本，并在清理临时 BenchOS 前保留 JSON、日志和 ZIP，供优化猫直接分析。上传失败时不能凭空恢复服务端报告页面。
-- NodeQuality 分享页目前仅保存 HTML；尚未验证公开结构化数据 API，因此不会声称已解析其中的硬件/IP/网络指标。自动模式优先解析保留的原始测试文件。
+- NodeQuality 分享链接解析已实现签名记录 API 请求和 ZIP 解码，但尚未在真实 VPS 上验证 API 当前可用性；遇到 403、过期 token 或接口变更时会回退保存 HTML，并明确标记为未解析。自动模式优先解析本地保留的原始测试文件。
 - 网卡错误和 TCP 重传值目前是系统启动以来的累计计数，不等于当前瞬时丢包/重传率。
 - ICMP 可能被目标或线路过滤；ICMP 丢包不等于 TCP/HTTPS 业务丢包。
 - 当前仅支持少量经过验证的 sysctl 动作；是否持久化必须在每项批准后再次明确确认。
