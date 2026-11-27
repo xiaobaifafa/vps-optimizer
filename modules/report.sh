@@ -2,11 +2,11 @@
 set -Eeuo pipefail
 generate_report(){
   local host="$1" report="$2" diagnosis="$3" identity="$4" output="$5"
-  if [[ -f "$RUN_DIR/network-probe.json" ]]; then
-    python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$RUN_DIR/network-probe.json"
-  else
-    python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output"
-  fi
+  local args=("$host" "$report" "$diagnosis" "$identity" "$output")
+  [[ -f "$RUN_DIR/network-probe.json" ]] && args+=("$RUN_DIR/network-probe.json")
+  [[ -f "$RUN_DIR/host-after.json" ]] && args+=("$RUN_DIR/host-after.json")
+  [[ -f "$RUN_DIR/network-probe-after.json" ]] && args+=("$RUN_DIR/network-probe-after.json")
+  python3 "$ROOT_DIR/tools/build_report.py" "${args[@]}"
 }
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
@@ -27,9 +27,18 @@ interactive_run(){
   if (( identity_rc != 0 )); then warn '报告身份无法确认或存在差异；报告数据不会作为优化依据。'; fi
   diagnose_host "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/identity.json" "$RUN_DIR/diagnosis.json"
   python3 "$ROOT_DIR/tools/approve_plan.py" "$RUN_DIR/diagnosis.json" "$RUN_DIR/approved-plan.json"
-  if [[ -s "$RUN_DIR/approved-plan.json" ]]; then
+  local approved_count
+  approved_count="$(python3 -c 'import json,sys; print(len(json.load(open(sys.argv[1])).get("approved",[])))' "$RUN_DIR/approved-plan.json")"
+  if (( approved_count > 0 )); then
     apply_approved_plan "$RUN_DIR/approved-plan.json"
     collect_host "$RUN_DIR/host-after.json"
+    if [[ -f "$RUN_DIR/network-probe.json" ]]; then
+      printf '\n已执行配置调整，是否进行相同目标的优化后 ICMP 复测？[YES/NO]：'
+      read -r after_answer
+      if [[ "$after_answer" == "YES" ]]; then
+        python3 "$ROOT_DIR/tools/network_probe.py" --output "$RUN_DIR/network-probe-after.json" || warn '优化后 ICMP 复测失败'
+      fi
+    fi
   fi
   generate_report "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/diagnosis.json" "$RUN_DIR/identity.json" "$RUN_DIR/final-report.md"
   log "流程结束。报告：$RUN_DIR/final-report.md"
