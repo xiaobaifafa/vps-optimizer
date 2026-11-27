@@ -15,7 +15,8 @@ collect_host(){
   ipv6="$(curl -6fsS --connect-timeout 4 https://api64.ipify.org 2>/dev/null || true)"
   nic="$(ip -o route show default 2>/dev/null | awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')"
   mtu=""; [[ -n "$nic" && -r "/sys/class/net/$nic/mtu" ]] && mtu="$(cat "/sys/class/net/$nic/mtu")"
-  cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)"\n  available_cc="$(cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || true)"
+  cc="$(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || true)"
+  available_cc="$(cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || true)"
   qdisc="$(tc qdisc show 2>/dev/null | head -n 8 || true)"
   export os_id os_version virt cpu cores ram kernel arch ipv4 ipv6 nic mtu cc qdisc available_cc
   python3 - "$output" <<'PY'
