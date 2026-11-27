@@ -66,7 +66,7 @@ def restore_config():
  if config_before["existed"]:
   data=base64.b64decode(config_before["content_b64"])
   fd,tmp=tempfile.mkstemp(prefix=".vps-optimizer-",dir=config_dir)
-  with os.fdopen(fd,"wb") as f: f.write(data)
+  with os.fdopen(fd,"wb") as f: f.write(data); f.flush(); os.fsync(f.fileno())
   os.chmod(tmp,config_before["mode"] or 0o644); os.replace(tmp,config_path)
  else:
   try: os.unlink(config_path)
