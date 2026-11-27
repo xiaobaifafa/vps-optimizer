@@ -16,7 +16,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 
 - 本机信息采集：系统、内核、虚拟化、CPU、内存、公网 IP、网卡、拥塞控制能力。
 - 资源采集：load average、uptime、Swap、文件系统空间、进程数量、网卡累计错误/丢弃计数、TCP 累计统计、失败 systemd 单元和 OOM 关键词计数（可用时）。
-- NodeQuality 输入：已有分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件。
+- NodeQuality 输入：已有分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件。自动模式会在清理 BenchOS 前保留原始 JSON、日志和 ZIP，供优化猫直接分析。
 - 报告安全：不执行分享页 HTML；没有可信结构化数据时明确标记无法解析。
 - 身份核验：对报告中实际出现的 IP/CPU/核数等字段进行交叉检查；无法确认或不匹配时不信任报告。
 - 网络测试：用户主动输入 YES 后，对固定三个目标执行有限次数 ICMP 测试；可选进行优化后同目标复测。
@@ -28,7 +28,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 
 - **本分支不应直接用于生产 VPS，尚未完成真实 VPS 实测。**
 - NodeQuality 官方脚本将测试结果 ZIP 上传到其服务端，并清理临时目录；自动模式会保存控制台输出并尝试提取分享链接。上传失败时不能凭空恢复测试 JSON。
-- NodeQuality 分享页目前仅保存 HTML；尚未验证公开结构化数据 API，因此不会声称已解析其中的硬件/IP/网络指标。
+- NodeQuality 分享页目前仅保存 HTML；尚未验证公开结构化数据 API，因此不会声称已解析其中的硬件/IP/网络指标。自动模式优先解析保留的原始测试文件。
 - 网卡错误和 TCP 重传值目前是系统启动以来的累计计数，不等于当前瞬时丢包/重传率。
 - ICMP 可能被目标或线路过滤；ICMP 丢包不等于 TCP/HTTPS 业务丢包。
 - 当前优化仅支持少量经过验证的运行时 sysctl 动作；**不会自动持久化到重启后**。
