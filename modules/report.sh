@@ -7,6 +7,11 @@ generate_report(){
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
   log '本机基线采集完成。'
+  printf '\n是否执行额外 ICMP 网络探测（3 个公共目标，每个 4 次，约 15-40 秒）？[YES/NO]：'
+  read -r probe_answer
+  if [[ "$probe_answer" == "YES" ]]; then
+    python3 "$ROOT_DIR/tools/network_probe.py" --output "$RUN_DIR/network-probe.json" || warn 'ICMP 探测失败'
+  fi
   if ! nodequality_choose_report; then warn 'NodeQuality 报告未能获取；将继续本机诊断，报告来源标记为 unavailable。'; NQ_REPORT=''; fi
   local normalized="$RUN_DIR/nodequality-normalized.json"
   if [[ -n "${NQ_REPORT:-}" ]]; then
