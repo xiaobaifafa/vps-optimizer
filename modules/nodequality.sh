@@ -50,8 +50,16 @@ nodequality_run(){
   # Upstream cleanup currently exits with status 1; determine whether it emitted a public report URL.
   share_url="$(grep -Eo 'https://nodequality\.com/r/[A-Za-z0-9_-]+' "$run_log" | tail -n1 || true)"
   if [[ -n "$share_url" ]]; then
-    nodequality_fetch_shared "$share_url" "$dest/shared-report"
-    return $?
+    nodequality_fetch_shared "$share_url" "$dest/shared-report" || warn '分享页获取失败；本地保留的测试数据仍可继续分析'
+    if [[ -d "$dest/nodequality-results" ]]; then
+      if [[ -f "$dest/shared-report/report.html" ]]; then cp "$dest/shared-report/report.html" "$dest/nodequality-results/shared-report.html"; fi
+      # shellcheck disable=SC2034
+      NQ_REPORT="$dest/nodequality-results"
+    else
+      # shellcheck disable=SC2034
+      NQ_REPORT="$dest/shared-report/report.html"
+    fi
+    return 0
   fi
   if [[ -d "$dest/nodequality-results" ]]; then
     warn "NodeQuality 原始测试 JSON/日志已保存在：$dest/nodequality-results"
