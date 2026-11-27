@@ -34,16 +34,29 @@ def parse_zip_archive(archive):
 def parse(path):
  p=Path(path)
  if p.is_dir():
-  data={}; logs={}; files=list(p.rglob("*"))
+  data={}; logs={}; zip_meta={}; files=list(p.rglob("*"))
   if len(files)>MAX_FILES: return {"source":"nodequality","format":"directory","data":{},"warnings":["目录文件数量超过安全限制"]}
   for f in files:
    if not f.is_file() or f.is_symlink(): continue
    try:
-    if f.stat().st_size>MAX_MEMBER: continue
-    if f.suffix.lower()==".json": data[f.stem]=json.loads(f.read_text(errors="replace"))
-    elif f.suffix.lower()==".log": logs[f.name]=f.read_text(errors="replace")
-   except (OSError,json.JSONDecodeError): continue
-  meta=extract_log_metadata(logs); data["_meta"]=meta
+    size=f.stat().st_size
+    if size>MAX_TOTAL: continue
+    if f.suffix.lower()==".json" and size<=MAX_MEMBER: data[f.stem]=json.loads(f.read_text(errors="replace"))
+    elif f.suffix.lower()==".log" and size<=MAX_MEMBER: logs[f.name]=f.read_text(errors="replace")
+    elif f.suffix.lower()==".zip":
+     with zipfile.ZipFile(f) as archive: nested=parse_zip_archive(archive)
+     for key,value in nested.get("data",{}).items():
+      if key!="_meta": data.setdefault(key,value)
+     zip_meta.update(nested.get("data",{}).get("_meta",{}))
+   except (OSError,json.JSONDecodeError,zipfile.BadZipFile): continue
+  meta=extract_log_metadata(logs)
+  for key,value in zip_meta.items():
+   if value is not None and not meta.get(key): meta[key]=value
+  record_meta=data.get("record-meta",{})
+  if not meta.get("report_timestamp") and isinstance(record_meta,dict):
+   created=record_meta.get("created_at") or record_meta.get("createdAt")
+   if isinstance(created,str): meta["report_timestamp"]=created
+  data["_meta"]=meta
   return {"source":"nodequality","format":"directory-json" if len(data)>1 else "directory-logs","data":data,"warnings":(["未发现可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
  if zipfile.is_zipfile(p):
   with zipfile.ZipFile(p) as archive: return parse_zip_archive(archive)
