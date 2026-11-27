@@ -37,8 +37,10 @@ def parse_zip_archive(archive):
 def parse(path):
  p=Path(path)
  if p.is_dir():
-  data={}; logs={}; zip_meta={}; files=list(p.rglob("*"))
-  if len(files)>MAX_FILES: return {"source":"nodequality","format":"directory","data":{},"warnings":["目录文件数量超过安全限制"]}
+  data={}; logs={}; zip_meta={}; files=[]
+  for candidate in p.rglob("*"):
+   files.append(candidate)
+   if len(files)>MAX_FILES: return {"source":"nodequality","format":"directory","data":{},"warnings":["目录文件数量超过安全限制"]}
   for f in files:
    if not f.is_file() or f.is_symlink(): continue
    try:
