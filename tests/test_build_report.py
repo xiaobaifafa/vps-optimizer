@@ -7,7 +7,7 @@ class ReportTests(unittest.TestCase):
    p=Path(d)
    host={"system":{"os_id":"debian","os_version":"12","kernel":"6.1"},"hardware":{"cpu_model":"test","cpu_cores":2,"memory_bytes":1024},"network":{"public_ipv4":"203.0.113.1","congestion_control":"cubic"},"resources":{}}
    after=json.loads(json.dumps(host)); after["network"]["congestion_control"]="bbr"
-   report={"source":"nodequality","format":"directory-json","warnings":[],"data":{"hardware_quality":{"cpu_model":"Xeon","benchmark_score":123,"api_token":"DO_NOT_PRINT"},"_meta":{}}}
+   report={"source":"nodequality","format":"directory-json","warnings":[],"data":{"hardware_quality":{"cpu_model":"Xeon","benchmark_score":123,"api_token":"DO_NOT_PRINT","api_key":"DO_NOT_PRINT_KEY","email":"hidden@example.com"},"_meta":{}}}
    diag={"recommendations":[]}; identity={"status":"matched","checks":[]}
    files=[]
    for name,obj in [("host",host),("after",after),("report",report),("diag",diag),("identity",identity)]:
@@ -18,6 +18,6 @@ class ReportTests(unittest.TestCase):
    subprocess.run([sys.executable,str(ROOT/"tools/build_report.py"),str(files[0]),str(files[2]),str(files[3]),str(files[4]),str(out),str(before),str(files[1]),str(after_probe)],check=True)
    text=out.read_text()
    self.assertIn("cubic → bbr",text); self.assertIn("100 → 90 ms",text)
-   self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text)
+   self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text); self.assertNotIn("DO_NOT_PRINT_KEY",text); self.assertNotIn("hidden@example.com",text)
    self.assertIn("20 → 15 ms",text); self.assertIn("150 → 120 ms",text)
 if __name__=="__main__": unittest.main()
