@@ -46,6 +46,7 @@ def decode_record(record):
  except zipfile.BadZipFile as e: raise ValueError("NodeQuality result 不是有效 ZIP") from e
  return blob,{k:v for k,v in data.items() if k!="result"}
 def fetch(url_or_token):
+ # Dynamic-sign request format is based on observed public NodeQuality client behavior; API changes may require updates.
  token=extract_token(url_or_token)
  headers={"User-Agent":USER_AGENT,"Accept":"application/json,text/plain,*/*","Origin":"https://nodequality.com","Referer":"https://nodequality.com/"}
  ipinfo=request_json(API+"/api/v1/ipinfo",headers)
