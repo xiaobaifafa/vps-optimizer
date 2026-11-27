@@ -15,6 +15,11 @@ class IdentityTests(unittest.TestCase):
   report={"data":{"header":{"ipv4":"203.0.113.8","cpu_model":"Intel Xeon Gold"},"_meta":{"report_timestamp":ts()}}}
   rc,out=self.run_check(host,report)
   self.assertEqual(rc,0); self.assertEqual(out["status"],"matched"); self.assertTrue(out["trusted_for_report_derived_diagnosis"])
+ def test_nodequality_ipquality_head_ip_field(self):
+  host={"network":{"public_ipv4":"203.0.113.8"},"hardware":{"cpu_model":"Intel Xeon Gold"}}
+  report={"data":{"IPQuality":{"Head":{"IP":"203.0.113.8"},"CPU":{"model":"Intel Xeon Gold"}},"_meta":{"report_timestamp":ts()}}}
+  rc,out=self.run_check(host,report)
+  self.assertEqual(rc,0); self.assertTrue(out["trusted_for_report_derived_diagnosis"])
  def test_mismatch_is_not_trusted(self):
   host={"network":{"public_ipv4":"203.0.113.8"},"hardware":{"cpu_model":"Intel Xeon Gold"}}
   report={"data":{"header":{"ipv4":"198.51.100.4","cpu_model":"Intel Xeon Gold"},"_meta":{"report_timestamp":ts()}}}
