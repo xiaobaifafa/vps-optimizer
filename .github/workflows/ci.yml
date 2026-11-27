@@ -1,0 +1,22 @@
+name: v3 validation
+on:
+  push:
+    branches: [main, v3.0-development]
+  pull_request:
+    branches: [main]
+jobs:
+  syntax-and-unit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.x'
+      - name: Bash syntax
+        run: |
+          bash -n optimizer.sh
+          for f in modules/*.sh; do bash -n "$f"; done
+      - name: Python compile
+        run: python3 -m compileall -q tools tests
+      - name: Unit tests
+        run: python3 -m unittest discover -s tests -v
