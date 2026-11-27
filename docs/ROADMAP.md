@@ -15,6 +15,7 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Refuse to claim metrics from unverified report HTML.
 - [x] Add JSON/ZIP/directory report normalization.
 - [x] Add initial identity comparison and conservative recommendation framework.
+- [x] Add identity-gated NodeQuality hardware, IP reputation, Speedtest, international transfer and backroute insight extraction.
 - [x] Require IPv4 plus an independent CPU/core identity signal and a NodeQuality timestamp no older than 30 days before trusting report-derived diagnostics.
 - [x] Add bounded opt-in ICMP probes to three fixed public targets.
 - [x] Add bounded TCP-connect and HTTPS timing probes with before/after comparison.
