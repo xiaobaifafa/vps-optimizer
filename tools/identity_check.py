@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json,sys,re
+import json,sys,re,datetime
 h=json.load(open(sys.argv[1])); r=json.load(open(sys.argv[2]))
 flat={}
 def walk(x,p=""):
@@ -39,7 +39,18 @@ for label,hostval,keys in [
 has_ip=any(x["field"]=="IPv4" for x in checks)
 has_hardware=any(x["field"] in ("CPU","CPU cores") for x in checks)
 status="unverifiable" if not (has_ip and has_hardware) else ("matched" if all(x["match"] for x in checks) else "mismatch")
-result={"status":status,"checks":checks,"trusted_for_report_derived_diagnosis":status=="matched","minimum_independent_checks":2}
+data=r.get("data",{}); meta=data.get("_meta",data) if isinstance(data,dict) else {}
+timestamp=meta.get("report_timestamp")
+freshness="unknown"; age_days=None
+if timestamp:
+ try:
+  dt=datetime.datetime.fromisoformat(timestamp.replace("Z","+00:00"))
+  if dt.tzinfo is None: dt=dt.replace(tzinfo=datetime.timezone.utc)
+  age_days=(datetime.datetime.now(datetime.timezone.utc)-dt.astimezone(datetime.timezone.utc)).total_seconds()/86400
+  freshness="future_or_invalid" if age_days < -1 else ("stale" if age_days>30 else "fresh")
+ except (ValueError,TypeError): freshness="invalid"
+trusted=status=="matched" and freshness=="fresh"
+result={"status":status,"checks":checks,"freshness":freshness,"report_age_days":round(age_days,2) if age_days is not None else None,"trusted_for_report_derived_diagnosis":trusted,"minimum_identity_signals":"IPv4 plus CPU model or core count","maximum_report_age_days":30}
 out=json.dumps(result,ensure_ascii=False,indent=2)
 if len(sys.argv)>3: open(sys.argv[3],"w").write(out)
 print(out)
