@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 import json,sys
 h=json.load(open(sys.argv[1])); r=json.load(open(sys.argv[2]))
-# NodeQuality data layouts differ by test module; only compare fields when explicitly present.
 flat={}
 def walk(x,p=""):
  if isinstance(x,dict):
@@ -22,8 +21,15 @@ for label,hostval,keys in [
  ("memory bytes",h.get("hardware",{}).get("memory_bytes"),("memory total","memtotal"))]:
  rv=find(keys)
  if rv is not None and hostval is not None:
-  match=(str(hostval).lower() in rv.lower() or rv.lower() in str(hostval).lower()) if label in ("IPv4","CPU") else True
+  if label in ("IPv4","CPU"): match=(str(hostval).lower() in rv.lower() or rv.lower() in str(hostval).lower())
+  elif label=="CPU cores":
+   import re
+   nums=re.findall(r"\\d+",rv); match=bool(nums and int(nums[0])==int(hostval))
+  else: match=True # memory report units/layout are not normalized yet; do not claim mismatch
   checks.append({"field":label,"host":hostval,"report":rv,"match":match})
-status="unverifiable" if not checks else ("matched" if all(x["match"] for x in checks) else "partial_or_mismatch")
-print(json.dumps({"status":status,"checks":checks,"policy":"No report-derived changes when identity is unverifiable or mismatched."},ensure_ascii=False,indent=2))
+status="unverifiable" if not checks else ("matched" if all(x["match"] for x in checks) else "mismatch")
+result={"status":status,"checks":checks,"trusted_for_report_derived_diagnosis":status=="matched"}
+out=json.dumps(result,ensure_ascii=False,indent=2)
+if len(sys.argv)>3: open(sys.argv[3],"w").write(out)
+print(out)
 sys.exit(0 if status=="matched" else 1)
