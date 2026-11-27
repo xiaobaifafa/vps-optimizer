@@ -36,7 +36,8 @@ for label,hostval,keys in [
    nums=re.findall(r"\d+",rv); match=bool(nums and int(nums[0])==int(hostval))
   else: match=True # memory report units/layout are not normalized yet; do not claim mismatch
   checks.append({"field":label,"host":hostval,"report":rv,"match":match})
-has_ip=any(x["field"]=="IPv4" for x in checks)\nhas_hardware=any(x["field"] in ("CPU","CPU cores") for x in checks)\nstatus="unverifiable" if not (has_ip and has_hardware) else ("matched" if all(x["match"] for x in checks) else "mismatch")
+has_ip=any(x["field"]=="IPv4" for x in checks)\nhas_hardware=any(x["field"] in ("CPU","CPU cores") for x in checks)
+status="unverifiable" if not (has_ip and has_hardware) else ("matched" if all(x["match"] for x in checks) else "mismatch")
 result={"status":status,"checks":checks,"trusted_for_report_derived_diagnosis":status=="matched","minimum_independent_checks":2}
 out=json.dumps(result,ensure_ascii=False,indent=2)
 if len(sys.argv)>3: open(sys.argv[3],"w").write(out)
