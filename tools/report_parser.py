@@ -75,7 +75,8 @@ def parse(path):
    if not meta.get("report_timestamp") and isinstance(created,str): meta["report_timestamp"]=created
    meta["record_created_at"]=created
    return normalized
-  if p.stat().st_size>MAX_MEMBER: return {"source":"nodequality","format":"unknown","data":{},"warnings":["普通 JSON/文本文件超过 20 MiB 安全限制"]}\n  return {"source":"nodequality","format":"json","data":obj,"warnings":[]}
+  if p.stat().st_size>MAX_MEMBER: return {"source":"nodequality","format":"unknown","data":{},"warnings":["普通 JSON/文本文件超过 20 MiB 安全限制"]}
+  return {"source":"nodequality","format":"json","data":obj,"warnings":[]}
  except json.JSONDecodeError: pass
  if p.suffix.lower() in (".html",".htm"):
   title=re.search(r"<title[^>]*>(.*?)</title>",raw,re.I|re.S)
