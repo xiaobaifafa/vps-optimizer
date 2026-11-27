@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Add read-only host resource inventory using Python standard library only."""
-import json,sys,os,shutil,resource,subprocess,re
+import json,sys,os,shutil,resource,subprocess,re,time
 p=sys.argv[1]
 with open(p) as f: d=json.load(f)
 r=d.setdefault("resources",{})
@@ -82,4 +82,31 @@ for resource_name in ("cpu","memory","io"):
   psi[resource_name]=entries
  except OSError: pass
 r["pressure_stall_information"]=psi
+def cpu_ticks():
+ try:
+  fields=open("/proc/stat").readline().split()[1:]
+  return [int(x) for x in fields]
+ except (OSError,ValueError): return []
+def disk_ticks():
+ result={}
+ try:
+  for name in os.listdir("/sys/block"):
+   try:
+    v=[int(x) for x in open(f"/sys/block/{name}/stat").read().split()]
+    if len(v)>=10: result[name]={"read_ops":v[0],"read_ms":v[3],"write_ops":v[4],"write_ms":v[7],"in_progress":v[8]}
+   except (OSError,ValueError): pass
+ except OSError: pass
+ return result
+cpu_a=cpu_ticks(); disk_a=disk_ticks(); time.sleep(1); cpu_b=cpu_ticks(); disk_b=disk_ticks()
+if len(cpu_a)>=8 and len(cpu_b)>=8:
+ delta=[max(0,b-a) for a,b in zip(cpu_a,cpu_b)]; total=sum(delta)
+ if total:
+  r["cpu_sample_1s"]={"busy_percent":round(100*(total-delta[3]-delta[4])/total,2),"iowait_percent":round(100*delta[4]/total,2),"steal_percent":round(100*delta[7]/total,2)}
+disk_sample={}
+for name,b in disk_b.items():
+ a=disk_a.get(name)
+ if not a: continue
+ rd=b["read_ops"]-a["read_ops"]; wr=b["write_ops"]-a["write_ops"]
+ disk_sample[name]={"read_ops_per_sec":rd,"write_ops_per_sec":wr,"avg_read_latency_ms":round((b["read_ms"]-a["read_ms"])/rd,2) if rd>0 else None,"avg_write_latency_ms":round((b["write_ms"]-a["write_ms"])/wr,2) if wr>0 else None,"io_in_progress":b["in_progress"]}
+r["disk_sample_1s"]=disk_sample
 with open(p,"w") as f: json.dump(d,f,ensure_ascii=False,indent=2)
