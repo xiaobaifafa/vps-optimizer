@@ -47,7 +47,7 @@ for obj in net_objects:
   transfer.append({"city":item.get("City"),"upload_mbps":mbps(item.get("SendSpeed")),"download_mbps":mbps(item.get("ReceiveSpeed")),"latency_ms":delay.get("Average") if isinstance(delay,dict) else None,"upload_retransmits":item.get("SendRetransmits"),"download_retransmits":item.get("ReceiveRetransmits")})
 if speed:
  vals=[x["download_mbps"] for x in speed if x["download_mbps"] is not None]
- out["metrics"]["speedtest"]={"results":speed,"average_download_mbps":round(sum(vals)/len(vals),2) if vals else None}
+ uploads=[x["upload_mbps"] for x in speed if x["upload_mbps"] is not None]\n delays=[float(x["download_delay_ms"]) for x in speed if x["download_delay_ms"] not in (None,"")]\n out["metrics"]["speedtest"]={"results":speed,"average_download_mbps":round(sum(vals)/len(vals),2) if vals else None,"average_upload_mbps":round(sum(uploads)/len(uploads),2) if uploads else None,"average_download_delay_ms":round(sum(delays)/len(delays),2) if delays else None}
 if transfer:
  vals=[x["download_mbps"] for x in transfer if x["download_mbps"] is not None]
  lat=[float(x["latency_ms"]) for x in transfer if x["latency_ms"] not in (None,"")]
