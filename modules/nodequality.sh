@@ -42,7 +42,7 @@ nodequality_run(){
   run_log="$dest/nodequality-run.log"
   mkdir -p "$dest"
   local missing=0 cmd avail_kb
-  for cmd in curl tar chroot mount umount base64 zip; do
+  for cmd in curl tar chroot mount umount base64; do
     if ! have "$cmd"; then warn "缺少 NodeQuality 依赖命令：$cmd"; missing=1; fi
   done
   (( missing == 0 )) || return 1
