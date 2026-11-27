@@ -15,7 +15,7 @@ def find(keys):
   if any(x in k for x in keys): return v
  return None
 for label,hostval,keys in [
- ("IPv4",h.get("network",{}).get("public_ipv4"),("ipv4","ip address")),
+ ("IPv4",h.get("network",{}).get("public_ipv4"),("ipv4","ip address","head.ip")),
  ("CPU",h.get("hardware",{}).get("cpu_model"),("cpu model","processor")),
  ("CPU cores",h.get("hardware",{}).get("cpu_cores"),("cpu cores","cores")),
 ]:
