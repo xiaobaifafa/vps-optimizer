@@ -7,7 +7,7 @@ MAX_MEMBER=20*1024*1024
 MAX_TOTAL=100*1024*1024
 def extract_log_metadata(texts):
  joined="\n".join(texts.values())
- url=re.search(r"https?://Report\\.Check\\.Place/net/[A-Za-z0-9_-]+\\.svg",joined,re.I)
+ url=re.search(r"https?://Report[.]Check[.]Place/net/[A-Za-z0-9_-]+[.]svg",joined,re.I)
  return {"network_quality_report_url":url.group(0) if url else None,"upload_failed":bool(re.search(r"Insert failed|HTTP[/ ]?5[0-9][0-9]",joined,re.I))}
 def parse(path):
  p=Path(path)
