@@ -23,12 +23,13 @@ def parse_zip_archive(archive):
   if info.file_size>MAX_MEMBER: continue
   total+=info.file_size
   if total>MAX_TOTAL: return {"source":"nodequality","format":"zip","data":{},"warnings":["压缩包解压总大小超过安全限制"]}
-  if name.lower().endswith(".json"):
-   try: data[Path(name).stem]=json.loads(archive.read(info))
-   except (json.JSONDecodeError,UnicodeDecodeError): pass
-  elif name.lower().endswith(".log"):
-   try: logs[Path(name).name]=archive.read(info).decode(errors="replace")
-   except Exception: pass
+  if name.lower().endswith(".json") or name.lower().endswith(".log"):
+   try:
+    with archive.open(info) as stream: raw=stream.read(MAX_MEMBER+1)
+    if len(raw)>MAX_MEMBER: continue
+    if name.lower().endswith(".json"): data[Path(name).stem]=json.loads(raw)
+    else: logs[Path(name).name]=raw.decode(errors="replace")
+   except (json.JSONDecodeError,UnicodeDecodeError,RuntimeError,zipfile.BadZipFile): pass
  meta=extract_log_metadata(logs); data["_meta"]=meta
  return {"source":"nodequality","format":"zip-json" if len(data)>1 else "zip-logs","data":data,"warnings":(["压缩包中未找到可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
 def parse(path):
