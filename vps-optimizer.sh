@@ -106,8 +106,7 @@ current_int(){ sysctl -n "$1" 2>/dev/null | awk '{print $1}' | grep -E '^[0-9]+
 apply_plan(){
   make_plan
   if (("${#PLAN[@]}" == 0)); then
-    log '没有发现需要修改的安全参数；保留当前内核设置。'
-    return
+    log '没有发现需要修改的安全参数；将清空本工具旧配置并保留系统当前值。'
   fi
   {
     echo '# Managed by VPS Optimizer; review before manual edits.'
