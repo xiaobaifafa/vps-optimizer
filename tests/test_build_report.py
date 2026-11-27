@@ -21,4 +21,15 @@ class ReportTests(unittest.TestCase):
    self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text); self.assertNotIn("DO_NOT_PRINT_KEY",text); self.assertNotIn("hidden@example.com",text)
    self.assertIn("20 → 15 ms",text); self.assertIn("150 → 120 ms",text)
    self.assertIn("Speedtest 平均下载：3200 Mbps",text); self.assertIn("203.0.113.8",text)
+ def test_untrusted_report_metrics_are_suppressed(self):
+  with tempfile.TemporaryDirectory() as d:
+   h=Path(d)/"h.json"; r=Path(d)/"r.json"; g=Path(d)/"g.json"; i=Path(d)/"i.json"; o=Path(d)/"o.md"
+   h.write_text(json.dumps({"system":{},"hardware":{},"network":{},"resources":{}}))
+   r.write_text(json.dumps({"source":"nodequality","data":{"hardware_quality":{"CPU":{"model":"UNTRUSTED-CPU"}}}}))
+   g.write_text(json.dumps({"recommendations":[],"report_metrics":{}}))
+   i.write_text(json.dumps({"status":"mismatch","freshness":"fresh","trusted_for_report_derived_diagnosis":False,"checks":[]}))
+   subprocess.run([sys.executable,str(ROOT/"tools/build_report.py"),str(h),str(r),str(g),str(i),str(o)],check=True)
+   text=o.read_text()
+   self.assertNotIn("UNTRUSTED-CPU",text)
+   self.assertIn("身份或时效核验未通过",text)
 if __name__=="__main__": unittest.main()
