@@ -53,6 +53,7 @@ nodequality_run(){
   fi
   warn "NodeQuality 运行结束（退出码 $rc），但输出中未发现分享链接。日志已保存：$run_log"
   # Preserve the run log as the import artifact; parser will label it as unstructured text.
+  # shellcheck disable=SC2034
   NQ_REPORT="$run_log"
   return 0
 }
