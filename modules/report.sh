@@ -6,7 +6,7 @@ generate_report(){
   [[ -f "$RUN_DIR/network-probe.json" ]] && before_probe="$RUN_DIR/network-probe.json"
   [[ -f "$RUN_DIR/host-after.json" ]] && after_host="$RUN_DIR/host-after.json"
   [[ -f "$RUN_DIR/network-probe-after.json" ]] && after_probe="$RUN_DIR/network-probe-after.json"
-  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$before_probe" "$after_host" "$after_probe"
+  local journal="$BASE_DIR/transactions/$RUN_ID/journal.json"\n  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$before_probe" "$after_host" "$after_probe" "$journal" "$RUN_DIR/approved-plan.json"
 }
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
