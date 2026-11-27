@@ -5,5 +5,6 @@ diagnose_host(){
   local base="$RUN_DIR/diagnosis-base.json" resource="$RUN_DIR/resource-recommendations.json"
   python3 "$ROOT_DIR/tools/diagnose.py" "$host" "$report" "$identity" "$base"
   python3 "$ROOT_DIR/tools/analyze_resources.py" "$host" "$resource"
-  python3 "$ROOT_DIR/tools/merge_diagnosis.py" "$base" "$resource" "$output"
+  python3 "$ROOT_DIR/tools/report_rules.py" "$report" "$identity" "$RUN_DIR/report-insights.json"
+  python3 "$ROOT_DIR/tools/merge_diagnosis.py" "$base" "$resource" "$output" "$RUN_DIR/report-insights.json"
 }
