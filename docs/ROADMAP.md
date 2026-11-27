@@ -28,7 +28,8 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Add bounded TCP connect and HTTPS timing; distinguish ICMP filtering from application reachability.
 - [x] Add bounded tracepath/traceroute collection when the utility is available; hop output is retained for analysis.
 - [x] Add initial evidence-backed rules for CPU/memory/I/O PSI, OOM clues, disk capacity, NIC errors, TCP counters/backlog, conntrack and failed services.
-- [ ] Add CPU steal/iowait deltas, disk latency/IOPS sampling, NIC queue diagnostics and security posture rules.
+- [x] Add bounded 1-second CPU steal/iowait and per-block-device read/write latency samples with conservative evidence-only rules.
+- [ ] Add repeated-window CPU/disk statistics, NIC queue diagnostics and security posture rules.
 - [x] Implement versioned plan schema, strict sysctl key/value allow-list, BBR availability precondition, per-item YES/NO and separate persistence approval.
 - [x] Add opt-in before/after ICMP, TCP-connect and HTTPS timing comparison.
 - [ ] Add statistical confidence, repeated benchmark windows and regression thresholds.
