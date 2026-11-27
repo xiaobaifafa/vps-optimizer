@@ -24,6 +24,13 @@ class NodeQualityArtifactsTests(unittest.TestCase):
    result=report_parser.parse(p)
    self.assertEqual(result["data"]["hardware_quality"]["CPU"]["model"],"Xeon")
    self.assertTrue(result["data"]["_meta"]["report_timestamp"].startswith("2026-11-28T04:30:00"))
+ def test_html_only_directory_is_not_treated_as_metrics(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d); (p/"report.html").write_text("<html><title>NodeQuality</title></html>")
+   result=report_parser.parse(p)
+   self.assertEqual(result["format"],"directory-logs")
+   self.assertTrue(any("HTML 仅存档" in w for w in result["warnings"]))
+   self.assertNotIn("hardware_quality",result["data"])
  def test_zip_path_traversal_is_ignored(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"result.zip"
