@@ -109,4 +109,33 @@ for name,b in disk_b.items():
  rd=b["read_ops"]-a["read_ops"]; wr=b["write_ops"]-a["write_ops"]
  disk_sample[name]={"read_ops_per_sec":rd,"write_ops_per_sec":wr,"avg_read_latency_ms":round((b["read_ms"]-a["read_ms"])/rd,2) if rd>0 else None,"avg_write_latency_ms":round((b["write_ms"]-a["write_ms"])/wr,2) if wr>0 else None,"io_in_progress":b["in_progress"]}
 r["disk_sample_1s"]=disk_sample
+security={}
+if shutil.which("sshd"):
+ try:
+  q=subprocess.run(["sshd","-T"],capture_output=True,text=True,timeout=4)
+  if q.returncode==0:
+   cfg={}
+   for line in q.stdout.splitlines():
+    parts=line.split()
+    if len(parts)>=2 and parts[0] in ("permitrootlogin","passwordauthentication","pubkeyauthentication","maxauthtries","port"):
+     cfg[parts[0]]=parts[1]
+   security["ssh_effective_config"]=cfg
+ except subprocess.TimeoutExpired: security["ssh_effective_config_status"]="timeout"
+for service in ("ufw","firewalld","nftables"):
+ try:
+  q=subprocess.run(["systemctl","is-active",service],capture_output=True,text=True,timeout=2)
+  security.setdefault("firewall_service_states",{})[service]=q.stdout.strip() or "unknown"
+ except (FileNotFoundError,subprocess.TimeoutExpired): security.setdefault("firewall_service_states",{})[service]="unknown"
+try:
+ q=subprocess.run(["ss","-H","-lntu"],capture_output=True,text=True,timeout=3)
+ if q.returncode==0:
+  ports=set()
+  for line in q.stdout.splitlines():
+   parts=line.split()
+   if len(parts)>=5:
+    endpoint=parts[4]
+    if ":" in endpoint: ports.add(endpoint.rsplit(":",1)[-1].strip("[]"))
+  security["listening_ports"]=sorted(ports)
+except (FileNotFoundError,subprocess.TimeoutExpired): pass
+r["security_inventory"]=security
 with open(p,"w") as f: json.dump(d,f,ensure_ascii=False,indent=2)
