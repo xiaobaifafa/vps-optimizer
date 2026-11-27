@@ -57,4 +57,15 @@ for disk,metrics in r.get("disk_sample_1s",{}).items():
   latency=metrics.get(key)
   if isinstance(latency,(int,float)) and latency>=50:
    rec.append({"id":f"disk-latency-{disk}-{kind}","category":"disk","name":f"磁盘 {disk} {kind} latency 偏高","evidence":[f"1 秒采样平均 {kind} latency={latency:.2f} ms，IOPS={metrics.get(kind+'_ops_per_sec')}"],"recommendation":"短时采样可能受偶发 I/O 影响；重复采样并结合业务负载判断，禁止直接修改磁盘调度器。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
+security=h.get("resources",{}).get("security_inventory",{})
+ssh=security.get("ssh_effective_config",{})
+if ssh.get("passwordauthentication")=="yes":
+ rec.append({"id":"ssh-password-auth","category":"security","name":"SSH 密码认证已启用","evidence":["sshd -T: passwordauthentication yes"],"recommendation":"确认是否确实需要密码登录；如要关闭，先验证密钥登录和控制台恢复方式，避免远程锁死。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
+if ssh.get("permitrootlogin")=="yes":
+ rec.append({"id":"ssh-root-login","category":"security","name":"SSH 允许 root 直接登录","evidence":["sshd -T: permitrootlogin yes"],"recommendation":"考虑使用普通管理用户加 sudo；任何调整前先验证备用会话和云控制台，优化猫不会自动修改 SSH。","risk":"high","requires_confirmation":False,"decision":"informational","action":None})
+try:
+ max_auth=int(ssh.get("maxauthtries",0))
+ if max_auth>6:
+  rec.append({"id":"ssh-max-auth-tries","category":"security","name":"SSH 最大认证尝试次数较高","evidence":[f"MaxAuthTries={max_auth}"],"recommendation":"根据运维需求评估降低认证尝试次数；本工具不自动修改 SSH。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
+except (ValueError,TypeError): pass
 json.dump({"recommendations":rec},open(sys.argv[2],"w"),ensure_ascii=False,indent=2)
