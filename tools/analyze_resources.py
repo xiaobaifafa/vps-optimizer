@@ -46,4 +46,15 @@ for resource_name,kind,label in (("cpu","some","CPU"),("memory","some","内存")
  avg=psi.get(resource_name,{}).get(kind,{}).get("avg10")
  if isinstance(avg,(int,float)) and avg>=10:
   rec.append({"id":"psi-"+resource_name,"category":resource_name,"name":f"{label}压力指标偏高","evidence":[f"PSI {resource_name} some avg10={avg:.2f}%"],"recommendation":"结合业务高峰、进程、磁盘延迟和内存回收分析；PSI 是压力时间占比，不是资源使用率。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
+cpu_sample=r.get("cpu_sample_1s",{})
+steal=cpu_sample.get("steal_percent"); iowait=cpu_sample.get("iowait_percent")
+if isinstance(steal,(int,float)) and steal>=5:
+ rec.append({"id":"cpu-steal","category":"cpu","name":"CPU steal time 偏高","evidence":[f"1 秒采样 steal={steal:.2f}%"],"recommendation":"可能存在宿主机 CPU 争用；跨时段复测并与 VPS 商家核对，不建议通过 sysctl 强行处理。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
+if isinstance(iowait,(int,float)) and iowait>=20:
+ rec.append({"id":"cpu-iowait","category":"disk","name":"CPU I/O wait 偏高","evidence":[f"1 秒采样 iowait={iowait:.2f}%"],"recommendation":"检查块设备延迟、队列和业务 I/O；单次短采样需重复确认。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
+for disk,metrics in r.get("disk_sample_1s",{}).items():
+ for kind,key in (("read","avg_read_latency_ms"),("write","avg_write_latency_ms")):
+  latency=metrics.get(key)
+  if isinstance(latency,(int,float)) and latency>=50:
+   rec.append({"id":f"disk-latency-{disk}-{kind}","category":"disk","name":f"磁盘 {disk} {kind} latency 偏高","evidence":[f"1 秒采样平均 {kind} latency={latency:.2f} ms，IOPS={metrics.get(kind+'_ops_per_sec')}"],"recommendation":"短时采样可能受偶发 I/O 影响；重复采样并结合业务负载判断，禁止直接修改磁盘调度器。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
 json.dump({"recommendations":rec},open(sys.argv[2],"w"),ensure_ascii=False,indent=2)
