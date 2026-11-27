@@ -29,7 +29,8 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Add bounded tracepath/traceroute collection when the utility is available; hop output is retained for analysis.
 - [x] Add initial evidence-backed rules for CPU/memory/I/O PSI, OOM clues, disk capacity, NIC errors, TCP counters/backlog, conntrack and failed services.
 - [x] Add bounded 1-second CPU steal/iowait and per-block-device read/write latency samples with conservative evidence-only rules.
-- [x] Add read-only SSH effective configuration, firewall service state and listening-port inventory with advisory-only security findings.\n- [ ] Add repeated-window CPU/disk statistics, NIC queue diagnostics and deeper firewall rule analysis.
+- [x] Add read-only SSH effective configuration, firewall service state and listening-port inventory with advisory-only security findings.
+- [ ] Add repeated-window CPU/disk statistics, NIC queue diagnostics and deeper firewall rule analysis.
 - [x] Implement versioned plan schema, strict sysctl key/value allow-list, BBR availability precondition, per-item YES/NO and separate persistence approval.
 - [x] Add opt-in before/after ICMP, TCP-connect and HTTPS timing comparison.
 - [ ] Add statistical confidence, repeated benchmark windows and regression thresholds.
