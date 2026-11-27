@@ -67,6 +67,7 @@ if security.get("listening_ports") is not None:
 probe_before=sys.argv[6] if len(sys.argv)>6 else ""
 host_after_path=sys.argv[7] if len(sys.argv)>7 else ""
 probe_after=sys.argv[8] if len(sys.argv)>8 else ""
+apply_log_path=sys.argv[11] if len(sys.argv)>11 else ""
 journal_path=sys.argv[9] if len(sys.argv)>9 else ""
 plan_path=sys.argv[10] if len(sys.argv)>10 else ""
 if plan_path:
@@ -126,5 +127,11 @@ if after_probe:
     lines.append(f"- HTTPS {x['url']} 总耗时：{y['total_ms']} → {x['total_ms']} ms")
    if y.get("tls_handshake_ms") is not None and x.get("tls_handshake_ms") is not None:
     lines.append(f"- HTTPS {x['url']} TLS 握手：{y['tls_handshake_ms']} → {x['tls_handshake_ms']} ms")
+if apply_log_path and __import__("os").path.isfile(apply_log_path):
+ try:
+  lines += ["","## 优化执行器输出"]
+  log_lines=open(apply_log_path,errors="replace").read().splitlines()
+  lines.extend("- "+x[:300] for x in log_lines[-40:])
+ except OSError: lines.append("- 无法读取执行器输出日志")
 lines += ["","## 验证边界","配置修改并通过即时读取验证，不等于性能已经改善。只有存在优化前后可比测试数据时，才报告性能改善。sysctl 是否持久化取决于用户在审批时是否明确选择；未选择持久化时仅对当前运行时生效。"]
 open(sys.argv[5],"w").write("\n".join(lines)+"\n")
