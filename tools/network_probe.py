@@ -39,7 +39,7 @@ def probe_route(target="1.1.1.1",max_hops=12,wait=1):
  else: return {"target":target,"status":"unavailable","reason":"tracepath/traceroute not installed"}
  try: p=subprocess.run(cmd,text=True,capture_output=True,timeout=max_hops*wait+5)
  except subprocess.TimeoutExpired: return {"target":target,"status":"timeout","method":method}
- return {"target":target,"status":"ok" if p.returncode==0 else "partial_or_failed","method":method,"exit_code":p.returncode,"output":(p.stdout+"\\n"+p.stderr)[-5000:]}
+ return {"target":target,"status":"ok" if p.returncode==0 else "partial_or_failed","method":method,"exit_code":p.returncode,"output":(p.stdout+"\n"+p.stderr)[-5000:]}
 def main():
  a=argparse.ArgumentParser(); a.add_argument("--count",type=int,default=4); a.add_argument("--timeout",type=int,default=2); a.add_argument("--output",required=True); x=a.parse_args()
  if not 1<=x.count<=10 or not 1<=x.timeout<=5: raise SystemExit("count must be 1..10 and timeout 1..5")
