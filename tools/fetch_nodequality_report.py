@@ -12,8 +12,8 @@ def request_json(url,headers):
  req=urllib.request.Request(url,headers=headers)
  try:
   with urllib.request.urlopen(req,timeout=30) as response:
-   raw=response.read(4*1024*1024+1)
-  if len(raw)>4*1024*1024: raise ValueError("API JSON response exceeds 4 MiB")
+   raw=response.read(140*1024*1024+1)
+  if len(raw)>140*1024*1024: raise ValueError("API JSON response exceeds 140 MiB")
   return json.loads(raw.decode("utf-8","replace"))
  except urllib.error.HTTPError as e:
   if e.code==403: raise RuntimeError("NodeQuality API 返回 403：报告可能过期/私有或触发反爬；可用浏览器导出的 record JSON 或原始 ZIP 导入。")
