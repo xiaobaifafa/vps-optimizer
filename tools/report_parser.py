@@ -62,9 +62,7 @@ def parse(path):
   for key,value in zip_meta.items():
    if value is not None and not meta.get(key): meta[key]=value
   record_meta=data.get("record-meta",{})
-  if not meta.get("report_timestamp") and isinstance(record_meta,dict):
-   created=record_meta.get("created_at") or record_meta.get("createdAt")
-   if isinstance(created,str): meta["report_timestamp"]=created
+  if isinstance(record_meta,dict): meta["record_created_at"]=record_meta.get("created_at") or record_meta.get("createdAt")
   data["_meta"]=meta; data["_logs"]=logs; data["_html_pages"]=html_pages
   warnings=(["未发现可解析 JSON"] if json_count==0 else [])
   if html_pages: warnings.append("分享页 HTML 仅存档，未解析为测试指标")
@@ -84,7 +82,6 @@ def parse(path):
    normalized["record_meta"]=record_meta
    meta=normalized.get("data",{}).get("_meta",{})
    created=record_meta.get("created_at") or record_meta.get("createdAt") if isinstance(record_meta,dict) else None
-   if not meta.get("report_timestamp") and isinstance(created,str): meta["report_timestamp"]=created
    meta["record_created_at"]=created
    return normalized
   if p.stat().st_size>MAX_MEMBER: return {"source":"nodequality","format":"unknown","data":{},"warnings":["普通 JSON/文本文件超过 20 MiB 安全限制"]}
