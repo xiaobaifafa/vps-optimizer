@@ -5,7 +5,7 @@ IFS=$'\n\t'
 ROOT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
 APP_VERSION="3.0.0"
 BASE_DIR="${VPS_OPTIMIZER_HOME:-/var/lib/vps-optimizer}"
-RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)"
+RUN_ID="$(date -u +%Y%m%dT%H%M%SZ)-$"
 RUN_DIR="$BASE_DIR/runs/$RUN_ID"
 export ROOT_DIR BASE_DIR RUN_ID RUN_DIR APP_VERSION
 
