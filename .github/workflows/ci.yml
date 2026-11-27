@@ -30,3 +30,13 @@ jobs:
         run: python3 -m compileall -q tools tests
       - name: Unit tests
         run: python3 -m unittest discover -s tests -v
+
+  linux-smoke:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - name: Read-only host collection smoke test
+        run: sudo bash optimizer.sh detect
