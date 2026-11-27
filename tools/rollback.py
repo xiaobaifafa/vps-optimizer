@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Restore a recorded transaction and verify each restored sysctl value."""
-import json,subprocess,sys,os
+import json,subprocess,sys,os,base64,tempfile
 txn=sys.argv[1]; state=json.load(open(os.path.join(txn,"before.json")))
 journal_path=os.path.join(txn,"journal.json")
 journal=json.load(open(journal_path)) if os.path.isfile(journal_path) else {}
@@ -8,6 +8,23 @@ if journal and journal.get("status") not in ("applied","rollback_failed","rollba
  raise SystemExit("该事务不是可回滚状态："+str(journal.get("status")))
 allow={"net.ipv4.tcp_congestion_control"}
 failures=[]
+config_backup=os.path.join(txn,"before-config.json")
+if os.path.isfile(config_backup):
+ try:
+  cb=json.load(open(config_backup))
+  config_path=journal.get("persistent_config")
+  if cb.get("changed") and config_path:
+   if cb.get("existed"):
+    data=base64.b64decode(cb["content_b64"])
+    directory=os.path.dirname(config_path)
+    fd,tmp=tempfile.mkstemp(prefix=".vps-optimizer-rollback-",dir=directory)
+    with os.fdopen(fd,"wb") as f: f.write(data)
+    os.chmod(tmp,cb.get("mode") or 0o644); os.replace(tmp,config_path)
+   else:
+    try: os.unlink(config_path)
+    except FileNotFoundError: pass
+   print("已恢复持久化 sysctl 配置文件。")
+ except Exception as e: failures.append({"config":config_path if "config_path" in locals() else "unknown","error":str(e)})
 for key,value in state.items():
  if key not in allow: failures.append({"key":key,"error":"key not in rollback allow-list"}); continue
  p=subprocess.run(["sysctl","-w",f"{key}={value}"],text=True,capture_output=True)
