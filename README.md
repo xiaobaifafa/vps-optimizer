@@ -4,6 +4,20 @@
 
 ## 使用方式
 
+## 获取开发版
+
+```bash
+git clone -b v3.0-development https://github.com/xiaobaifafa/vps-optimizer.git
+cd vps-optimizer
+sudo bash optimizer.sh
+```
+
+首次建议先执行只读采集：
+
+```bash
+sudo bash optimizer.sh detect
+```
+
 ```bash
 sudo bash optimizer.sh help
 sudo bash optimizer.sh detect
