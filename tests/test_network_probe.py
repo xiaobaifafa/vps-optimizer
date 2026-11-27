@@ -20,4 +20,13 @@ class ProbeTests(unittest.TestCase):
   with patch.object(mod.shutil,"which",return_value="/usr/bin/curl"),patch.object(mod.subprocess,"run",return_value=fake):
    result=mod.probe_https("https://example.com")
   self.assertEqual(result["status"],"http_error")
+ def test_route_probe_is_bounded_and_optional(self):
+  with patch.object(mod.shutil,"which",return_value=None):
+   self.assertEqual(mod.probe_route()["status"],"unavailable")
+  fake=subprocess.CompletedProcess(["tracepath"],0,"1: 1.1.1.1 1.2ms","")
+  def which(name): return "/usr/bin/tracepath" if name=="tracepath" else None
+  with patch.object(mod.shutil,"which",side_effect=which),patch.object(mod.subprocess,"run",return_value=fake) as run:
+   result=mod.probe_route()
+  self.assertEqual(result["status"],"ok")
+  self.assertLessEqual(run.call_args.kwargs["timeout"],17)
 if __name__=="__main__": unittest.main()
