@@ -2,11 +2,11 @@
 set -Eeuo pipefail
 generate_report(){
   local host="$1" report="$2" diagnosis="$3" identity="$4" output="$5"
-  local args=("$host" "$report" "$diagnosis" "$identity" "$output")
-  [[ -f "$RUN_DIR/network-probe.json" ]] && args+=("$RUN_DIR/network-probe.json")
-  [[ -f "$RUN_DIR/host-after.json" ]] && args+=("$RUN_DIR/host-after.json")
-  [[ -f "$RUN_DIR/network-probe-after.json" ]] && args+=("$RUN_DIR/network-probe-after.json")
-  python3 "$ROOT_DIR/tools/build_report.py" "${args[@]}"
+  local before_probe="" after_host="" after_probe=""
+  [[ -f "$RUN_DIR/network-probe.json" ]] && before_probe="$RUN_DIR/network-probe.json"
+  [[ -f "$RUN_DIR/host-after.json" ]] && after_host="$RUN_DIR/host-after.json"
+  [[ -f "$RUN_DIR/network-probe-after.json" ]] && after_probe="$RUN_DIR/network-probe-after.json"
+  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$before_probe" "$after_host" "$after_probe"
 }
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
