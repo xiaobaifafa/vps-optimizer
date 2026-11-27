@@ -84,9 +84,13 @@ before=read_probe(probe_before); after_probe=read_probe(probe_after)
 if before:
  lines += ["","## ICMP 优化前测试",f"- 测试时间：{before.get('tested_at')}",f"- 方法：{before.get('method')}"]
  for x in before.get("results",[]): lines.append(f"- {x.get('target')}：状态 {x.get('status')}，丢包 {x.get('packet_loss_percent')}%，平均 RTT {x.get('rtt_avg_ms')} ms，抖动 {x.get('rtt_jitter_ms')} ms")
+ for x in before.get("tcp_results",[]): lines.append(f"- TCP {x.get('target')}:{x.get('port')}：{x.get('status')}，平均连接 {x.get('connect_avg_ms')} ms")
+ for x in before.get("https_results",[]): lines.append(f"- HTTPS {x.get('url')}：{x.get('status')}，DNS {x.get('dns_ms')} ms，TCP {x.get('tcp_connect_ms')} ms，TLS {x.get('tls_handshake_ms')} ms，TTFB {x.get('time_to_first_byte_ms')} ms，总耗时 {x.get('total_ms')} ms，HTTP {x.get('http_status')}")
 if after_probe:
  lines += ["","## ICMP 优化后复测",f"- 测试时间：{after_probe.get('tested_at')}"]
  for x in after_probe.get("results",[]): lines.append(f"- {x.get('target')}：状态 {x.get('status')}，丢包 {x.get('packet_loss_percent')}%，平均 RTT {x.get('rtt_avg_ms')} ms，抖动 {x.get('rtt_jitter_ms')} ms")
+ for x in after_probe.get("tcp_results",[]): lines.append(f"- TCP {x.get('target')}:{x.get('port')}：{x.get('status')}，平均连接 {x.get('connect_avg_ms')} ms")
+ for x in after_probe.get("https_results",[]): lines.append(f"- HTTPS {x.get('url')}：{x.get('status')}，DNS {x.get('dns_ms')} ms，TCP {x.get('tcp_connect_ms')} ms，TLS {x.get('tls_handshake_ms')} ms，TTFB {x.get('time_to_first_byte_ms')} ms，总耗时 {x.get('total_ms')} ms，HTTP {x.get('http_status')}")
  if before:
   b={x.get("target"):x for x in before.get("results",[])}
   lines += ["","## 前后测量对照","同目标、同探测方法的结果对照；ICMP 样本数有限，不能单独证明业务体验改善。"]
