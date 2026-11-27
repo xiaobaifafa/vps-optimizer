@@ -30,7 +30,7 @@ if os.path.isfile(config_backup):
     data=base64.b64decode(cb["content_b64"])
     directory=os.path.dirname(config_path)
     fd,tmp=tempfile.mkstemp(prefix=".vps-optimizer-rollback-",dir=directory)
-    with os.fdopen(fd,"wb") as f: f.write(data)
+    with os.fdopen(fd,"wb") as f: f.write(data); f.flush(); os.fsync(f.fileno())
     os.chmod(tmp,cb.get("mode") or 0o644); os.replace(tmp,config_path)
    else:
     try: os.unlink(config_path)
