@@ -41,7 +41,7 @@ def safe_scalar_rows(obj,prefix="",limit=60):
   rows.append((prefix,str(obj)[:200]))
  return rows[:limit]
 rawdata=report.get("data",{})
-if isinstance(rawdata,dict) and rawdata:
+if identity.get("trusted_for_report_derived_diagnosis") and isinstance(rawdata,dict) and rawdata:
  lines += ["","## NodeQuality 原始测试指标摘录"]
  for section,obj in rawdata.items():
   if section in ("_meta","_logs","_html_pages","preview","html_path"): continue
@@ -49,6 +49,8 @@ if isinstance(rawdata,dict) and rawdata:
   if rows:
    lines.append(f"### {section}")
    for key,value in rows: lines.append(f"- {key}: {value}")
+elif rawdata:
+ lines += ["","## NodeQuality 原始测试指标","由于报告身份或时效核验未通过，原始指标不会被引用或用于诊断。"]
 resources=host.get("resources",{})
 memory=resources.get("memory",{})
 if memory:
