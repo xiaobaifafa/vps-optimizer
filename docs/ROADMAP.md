@@ -38,6 +38,6 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [ ] Add crash/fault-injection testing across real filesystems and distro-specific sysctl loaders.
 - [x] Redact sensitive-key fields from raw NodeQuality metric excerpts in reports.
 - [ ] Add comprehensive snapshot/report redaction and privacy review.
-- [x] Add Bash syntax, Python compilation, unit tests and ShellCheck CI.
+- [x] Add Bash syntax, Python compilation, unit tests and ShellCheck CI across Python 3.9, 3.11 and 3.13.
 - [ ] Add Debian/Ubuntu/RHEL/Alpine and common hypervisor compatibility matrix.
 - [ ] Perform real VPS tests; publish only after clean test results.
