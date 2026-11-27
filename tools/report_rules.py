@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Interpret NodeQuality measurements only after identity and freshness checks pass."""
-import json,sys
+import json,sys,re
 report=json.load(open(sys.argv[1])); identity=json.load(open(sys.argv[2]))
 trusted=identity.get("trusted_for_report_derived_diagnosis",False)
 out={"trusted":trusted,"metrics":{},"recommendations":[],"warnings":[]}
@@ -40,9 +40,9 @@ net_objects=objects(data.get("net_quality"))
 speed=[]
 transfer=[]
 for obj in net_objects:
- for item in obj.get("Speedtest",[]) or []:
+ for item in (obj.get("Speedtest",[]) if isinstance(obj.get("Speedtest",[]),list) else []):
   speed.append({"node":f"{item.get('City','')} {item.get('Provider','')}".strip(),"upload_mbps":mbps(item.get("SendSpeed")),"download_mbps":mbps(item.get("ReceiveSpeed")),"upload_delay_ms":item.get("SendDelay"),"download_delay_ms":item.get("ReceiveDelay")})
- for item in obj.get("Transfer",[]) or []:
+ for item in (obj.get("Transfer",[]) if isinstance(obj.get("Transfer",[]),list) else []):
   delay=item.get("Delay",{})
   transfer.append({"city":item.get("City"),"upload_mbps":mbps(item.get("SendSpeed")),"download_mbps":mbps(item.get("ReceiveSpeed")),"latency_ms":delay.get("Average") if isinstance(delay,dict) else None,"upload_retransmits":item.get("SendRetransmits"),"download_retransmits":item.get("ReceiveRetransmits")})
 if speed:
@@ -52,7 +52,7 @@ if speed:
  out["metrics"]["speedtest"]={"results":speed,"average_download_mbps":round(sum(vals)/len(vals),2) if vals else None,"average_upload_mbps":round(sum(uploads)/len(uploads),2) if uploads else None,"average_download_delay_ms":round(sum(delays)/len(delays),2) if delays else None}
 if transfer:
  vals=[x["download_mbps"] for x in transfer if x["download_mbps"] is not None]
- lat=[float(x["latency_ms"]) for x in transfer if x["latency_ms"] not in (None,"")]
+ lat=[]\n for x in transfer:\n  try:\n   if x["latency_ms"] not in (None,""): lat.append(float(re.sub(r"[^0-9.]", "", str(x["latency_ms"]))))\n  except (ValueError,TypeError): pass
  out["metrics"]["international_transfer"]={"results":transfer,"average_download_mbps":round(sum(vals)/len(vals),2) if vals else None,"average_latency_ms":round(sum(lat)/len(lat),2) if lat else None}
  if lat and sum(lat)/len(lat)>250:
   out["recommendations"].append({"id":"nq-international-latency","category":"routing","name":"NodeQuality 国际测速平均延迟偏高","evidence":[f"国际测速平均延迟 {sum(lat)/len(lat):.1f} ms"],"recommendation":"优先分析具体目的地区域的回程/去程路由和运营商互联；这类延迟通常不能靠增大 TCP 缓冲区消除。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
