@@ -35,4 +35,4 @@ if after_probe:
    if y.get("packet_loss_percent") is not None and x.get("packet_loss_percent") is not None:
     lines.append(f"- {x['target']} 丢包：{y['packet_loss_percent']}% → {x['packet_loss_percent']}%")
 lines += ["","## 验证边界","配置修改并通过即时读取验证，不等于性能已经改善。只有存在优化前后可比测试数据时，才报告性能改善。运行时 sysctl 修改不会自动持久化到重启后。"]
-open(sys.argv[5],"w").write("\\n".join(lines)+"\\n")
+open(sys.argv[5],"w").write("\n".join(lines)+"\n")
