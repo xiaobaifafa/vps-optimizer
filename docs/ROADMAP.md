@@ -17,6 +17,7 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Add initial identity comparison and conservative recommendation framework.
 - [x] Require IPv4 plus an independent CPU/core identity signal and a NodeQuality timestamp no older than 30 days before trusting report-derived diagnostics.
 - [x] Add bounded opt-in ICMP probes to three fixed public targets.
+- [x] Add bounded TCP-connect and HTTPS timing probes with before/after comparison.
 - [x] Add evidence-only CPU load, disk pressure and swap pressure recommendations.
 - [x] Add allow-listed transactional sysctl executor and rollback primitive.
 - [x] Add separately approved persistent sysctl config with ownership marker, backup, and rollback tests.
