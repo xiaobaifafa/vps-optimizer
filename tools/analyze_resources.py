@@ -33,4 +33,17 @@ if isinstance(failed,int) and failed>0:
 oom=r.get("kernel_oom_log_matches")
 if isinstance(oom,int) and oom>0:
  rec.append({"id":"kernel-oom-events","category":"memory","name":"本次启动内核日志存在 OOM 相关记录","evidence":[f"匹配记录数：{oom}"],"recommendation":"检查内存峰值、服务内存限制和 OOM 时间；日志匹配数量不等于独立 OOM 事件数。","risk":"high","requires_confirmation":False,"decision":"informational","action":None})
+conn_count=r.get("conntrack_count"); conn_max=r.get("conntrack_max")
+if isinstance(conn_count,int) and isinstance(conn_max,int) and conn_max>0 and conn_count/conn_max>=.8:
+ rec.append({"id":"conntrack-pressure","category":"network","name":"连接跟踪表使用率偏高","evidence":[f"conntrack {conn_count}/{conn_max} ({100*conn_count/conn_max:.1f}%)"],"recommendation":"检查连接生命周期、异常连接和业务并发；不要直接盲目提高 conntrack_max，以免增加内存占用。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
+tcp_ext=r.get("tcp_extended_counters",{})
+for key,label in (("ListenOverflows","监听队列溢出"),("ListenDrops","监听队列丢弃"),("TCPBacklogDrop","TCP backlog 丢弃")):
+ value=tcp_ext.get(key)
+ if isinstance(value,int) and value>0:
+  rec.append({"id":"tcp-"+key.lower(),"category":"network","name":f"发现累计 TCP {label}计数","evidence":[f"{key} 自启动以来累计值：{value}"],"recommendation":"需在固定时间窗口内差分采样，并结合服务监听队列和应用日志定位；累计值不能代表当前故障。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
+psi=r.get("pressure_stall_information",{})
+for resource_name,kind,label in (("memory","some","内存"),("io","some","I/O")):
+ avg=psi.get(resource_name,{}).get(kind,{}).get("avg10")
+ if isinstance(avg,(int,float)) and avg>=10:
+  rec.append({"id":"psi-"+resource_name,"category":resource_name,"name":f"{label}压力指标偏高","evidence":[f"PSI {resource_name} some avg10={avg:.2f}%"],"recommendation":"结合业务高峰、进程、磁盘延迟和内存回收分析；PSI 是压力时间占比，不是资源使用率。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
 json.dump({"recommendations":rec},open(sys.argv[2],"w"),ensure_ascii=False,indent=2)
