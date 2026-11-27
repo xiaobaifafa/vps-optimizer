@@ -25,11 +25,11 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [ ] Verify official NodeQuality prompts, output files, upload response and cleanup on clean Debian/Ubuntu VPS.
 - [ ] Confirm NodeQuality share page's supported structured-data endpoint, then implement and test metric extraction.
 - [ ] Validate identity matching against real NodeQuality JSON (IP, CPU, memory, virtualization and test timestamp).
-- [ ] Add TCP connect/HTTPS timing and route tracing with bounded runtime; distinguish ICMP filtering from packet loss.
-- [ ] Expand evidence-backed rules for CPU steal/iowait, memory pressure/OOM, disk latency/IOPS, NIC queues, TCP retransmits, services and security.
-- [ ] Implement full plan schema validation, action preconditions and per-item YES/NO for every mutable action.
-- [ ] Add before/after comparable benchmarks and regression detection.
-- [ ] Improve transaction journaling, crash recovery, config persistence, rollback verification and persistent sysctl file ownership.
-- [ ] Add redaction for sensitive data in snapshots/reports.
-- [ ] Add distro/hypervisor compatibility tests and clean ShellCheck.
+- [x] Add bounded TCP connect and HTTPS timing; distinguish ICMP filtering from application reachability.\n- [ ] Add route tracing with bounded runtime and hop-level parsing.
+- [x] Add initial evidence-backed rules for CPU/memory/I/O PSI, OOM clues, disk capacity, NIC errors, TCP counters/backlog, conntrack and failed services.\n- [ ] Add CPU steal/iowait deltas, disk latency/IOPS sampling, NIC queue diagnostics and security posture rules.
+- [x] Implement versioned plan schema, strict sysctl key/value allow-list, BBR availability precondition, per-item YES/NO and separate persistence approval.
+- [x] Add opt-in before/after ICMP, TCP-connect and HTTPS timing comparison.\n- [ ] Add statistical confidence, repeated benchmark windows and regression thresholds.
+- [x] Add transaction journal, interrupted-apply recovery, persistent config ownership marker, backup and rollback verification tests.\n- [ ] Add crash/fault-injection testing across real filesystems and distro-specific sysctl loaders.
+- [x] Redact sensitive-key fields from raw NodeQuality metric excerpts in reports.\n- [ ] Add comprehensive snapshot/report redaction and privacy review.
+- [x] Add Bash syntax, Python compilation, unit tests and ShellCheck CI.\n- [ ] Add Debian/Ubuntu/RHEL/Alpine and common hypervisor compatibility matrix.
 - [ ] Perform real VPS tests; publish only after clean test results.
