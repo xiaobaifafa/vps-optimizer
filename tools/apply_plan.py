@@ -9,7 +9,8 @@ if not isinstance(actions,list) or len(actions)>16: raise SystemExit("拒绝：a
 before={}; persistent=[]; seen=set()
 for action in actions:
  if not isinstance(action,dict): raise SystemExit("拒绝：动作格式错误")
- if set(action)-{"key","value","persist"}: raise SystemExit("拒绝：动作包含未知字段")
+ if set(action)-{"key","value","persist","recommendation_id"}: raise SystemExit("拒绝：动作包含未知字段")
+ if "recommendation_id" in action and not isinstance(action["recommendation_id"],str): raise SystemExit("拒绝：recommendation_id 必须是字符串")
  key,value=action.get("key"),action.get("value")
  if not isinstance(key,str) or not isinstance(value,str): raise SystemExit("拒绝：key/value 必须是字符串")
  if key in seen: raise SystemExit("拒绝：同一参数不能在计划中重复出现："+key)
