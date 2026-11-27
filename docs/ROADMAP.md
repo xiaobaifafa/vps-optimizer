@@ -8,7 +8,10 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Add read-only memory, swap, filesystem, uptime and load inventory.
 - [x] Implement NodeQuality submitted-link, automatic-run, and local-import entry paths.
 - [x] Pin NodeQuality launcher to an immutable upstream commit.
-- [x] Capture NodeQuality console output and attempt to extract a generated public report URL.\n- [x] Verify the NodeQuality launcher blob, pin its in-repository component scripts, and preserve JSON/log/ZIP results before cleanup.\n- [x] Parse NodeQuality result directories and ZIP files with archive size/path safety limits.\n- [x] Extract supplementary NetQuality SVG URLs and upload-failure hints from logs.
+- [x] Capture NodeQuality console output and attempt to extract a generated public report URL.
+- [x] Verify the NodeQuality launcher blob, pin its in-repository component scripts, and preserve JSON/log/ZIP results before cleanup.
+- [x] Parse NodeQuality result directories and ZIP files with archive size/path safety limits.
+- [x] Extract supplementary NetQuality SVG URLs and upload-failure hints from logs.
 - [x] Refuse to claim metrics from unverified report HTML.
 - [x] Add JSON/ZIP/directory report normalization.
 - [x] Add initial identity comparison and conservative recommendation framework.
