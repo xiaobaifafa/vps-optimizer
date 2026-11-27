@@ -4,6 +4,18 @@ import json,subprocess,sys,os,base64,tempfile
 txn=sys.argv[1]; state=json.load(open(os.path.join(txn,"before.json")))
 journal_path=os.path.join(txn,"journal.json")
 journal=json.load(open(journal_path)) if os.path.isfile(journal_path) else {}
+def atomic_json(path,value):
+ directory=os.path.dirname(path)
+ fd,tmp=tempfile.mkstemp(prefix=".vps-optimizer-json-",dir=directory)
+ try:
+  with os.fdopen(fd,"w") as f:
+   json.dump(value,f,ensure_ascii=False,indent=2); f.flush(); os.fsync(f.fileno())
+  os.chmod(tmp,0o600); os.replace(tmp,path)
+  dfd=os.open(directory,os.O_RDONLY|getattr(os,"O_DIRECTORY",0))
+  try: os.fsync(dfd)
+  finally: os.close(dfd)
+ finally:
+  if os.path.exists(tmp): os.unlink(tmp)
 if journal and journal.get("status") not in ("applying","applied","rollback_failed","rollback_after_error"):
  raise SystemExit("该事务不是可回滚状态："+str(journal.get("status")))
 allow={"net.ipv4.tcp_congestion_control"}
@@ -37,6 +49,6 @@ for key,value in state.items():
 if journal:
  journal["status"]="rollback_failed" if failures else "rolled_back"
  journal["rollback_failures"]=failures
- with open(journal_path,"w") as f: json.dump(journal,f,ensure_ascii=False,indent=2)
+ atomic_json(journal_path,journal)
 if failures:
  print(json.dumps(failures,ensure_ascii=False,indent=2),file=sys.stderr); raise SystemExit(1)
