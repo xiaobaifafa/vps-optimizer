@@ -197,7 +197,7 @@ make_plan(){
   case "$PROFILE" in
     small)
       PLAN+=("net.core.rmem_max=4194304" "net.core.wmem_max=4194304" "net.ipv4.tcp_rmem=4096 87380 4194304" "net.ipv4.tcp_wmem=4096 65536 4194304")
-      backlog=2048; somax=1024; syn=1024 ;;
+      backlog=2048; somax=4096; syn=1024 ;;
     medium)
       PLAN+=("net.core.rmem_max=8388608" "net.core.wmem_max=8388608" "net.ipv4.tcp_rmem=4096 87380 8388608" "net.ipv4.tcp_wmem=4096 65536 8388608")
       backlog=4096; somax=2048; syn=2048 ;;
