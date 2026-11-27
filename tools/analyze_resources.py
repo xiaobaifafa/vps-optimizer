@@ -4,6 +4,9 @@ import json,sys
 h=json.load(open(sys.argv[1])); rec=[]; r=h.get("resources",{}); hw=h.get("hardware",{})
 mem=r.get("memory",{})
 st=mem.get("SwapTotal_bytes") or 0; sf=mem.get("SwapFree_bytes")
+mt=mem.get("MemTotal_bytes") or 0; ma=mem.get("MemAvailable_bytes")
+if mt>0 and isinstance(ma,int) and ma/mt<.1:
+ rec.append({"id":"memory-available-low","category":"memory","name":"可用内存比例偏低","evidence":[f"MemAvailable={ma}/{mt} bytes ({100*ma/mt:.1f}%)"],"recommendation":"检查进程 RSS、缓存回收、容器限制和 OOM 记录；Linux 页缓存本身不是内存泄漏。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
 if st and sf is not None and sf/st < .1:
  rec.append({"id":"swap-nearly-full","category":"memory","name":"Swap 空间接近耗尽","evidence":[f"Swap 总量 {st} bytes，剩余 {sf} bytes"],"recommendation":"检查持续内存压力和异常进程；不要盲目增加 Swap 或调整 swappiness。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
 for fs in r.get("filesystems",[]):
