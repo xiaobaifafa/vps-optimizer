@@ -37,7 +37,7 @@ def parse_zip_archive(archive):
 def parse(path):
  p=Path(path)
  if p.is_dir():
-  data={}; logs={}; zip_meta={}; html_pages=[]; files=[]
+  data={}; logs={}; zip_meta={}; html_pages=[]; files=[]; json_count=0
   for candidate in p.rglob("*"):
    files.append(candidate)
    if len(files)>MAX_FILES: return {"source":"nodequality","format":"directory","data":{},"warnings":["目录文件数量超过安全限制"]}
@@ -46,12 +46,15 @@ def parse(path):
    try:
     size=f.stat().st_size
     if size>MAX_TOTAL: continue
-    if f.suffix.lower()==".json" and size<=MAX_MEMBER: data[f.stem]=json.loads(f.read_text(errors="replace"))
-    elif f.suffix.lower()==".log" and size<=MAX_MEMBER: logs[f.name]=f.read_text(errors="replace")\n    elif f.suffix.lower() in (".html",".htm"): html_pages.append(f.name)
+    if f.suffix.lower()==".json" and size<=MAX_MEMBER:
+     data[f.stem]=json.loads(f.read_text(errors="replace")); json_count+=1
+    elif f.suffix.lower()==".log" and size<=MAX_MEMBER: logs[f.name]=f.read_text(errors="replace")
+    elif f.suffix.lower() in (".html",".htm"): html_pages.append(f.name)
     elif f.suffix.lower()==".zip":
      with zipfile.ZipFile(f) as archive: nested=parse_zip_archive(archive)
      for key,value in nested.get("data",{}).items():
-      if key!="_meta": data.setdefault(key,value)
+      if key not in ("_meta","_logs"):
+       data.setdefault(key,value); json_count+=1
      zip_meta.update(nested.get("data",{}).get("_meta",{}))
      logs.update(nested.get("data",{}).get("_logs",{}))
    except (OSError,json.JSONDecodeError,zipfile.BadZipFile): continue
@@ -62,8 +65,11 @@ def parse(path):
   if not meta.get("report_timestamp") and isinstance(record_meta,dict):
    created=record_meta.get("created_at") or record_meta.get("createdAt")
    if isinstance(created,str): meta["report_timestamp"]=created
-  data["_meta"]=meta; data["_logs"]=logs
-  return {"source":"nodequality","format":"directory-json" if len(data)>1 else "directory-logs","data":data,"warnings":(["未发现可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
+  data["_meta"]=meta; data["_logs"]=logs; data["_html_pages"]=html_pages
+  warnings=(["未发现可解析 JSON"] if json_count==0 else [])
+  if html_pages: warnings.append("分享页 HTML 仅存档，未解析为测试指标")
+  if meta["upload_failed"]: warnings.append("NodeQuality 上传接口返回失败提示")
+  return {"source":"nodequality","format":"directory-json" if json_count else "directory-logs","data":data,"warnings":warnings}
  if zipfile.is_zipfile(p):
   with zipfile.ZipFile(p) as archive: return parse_zip_archive(archive)
  if p.stat().st_size>140*1024*1024: return {"source":"nodequality","format":"unknown","data":{},"warnings":["文件超过 140 MiB 安全限制"]}
