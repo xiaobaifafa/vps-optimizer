@@ -78,6 +78,20 @@ raise SystemExit(2)
   plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":True}]}))
   p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
   self.assertNotEqual(p.returncode,0); self.assertEqual(config.read_text(),"# admin config\\n"); self.assertEqual(self.state.read_text(),"cubic")
+ def test_rejects_unapproved_sysctl_value(self):
+  plan=self.d/"plan.json"; txn=self.d/"txn-bad-value"
+  plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr;touch /tmp/pwned"}]}))
+  p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
+  self.assertNotEqual(p.returncode,0); self.assertEqual(self.state.read_text(),"cubic")
+ def test_rejects_duplicate_and_unknown_action_fields(self):
+  plan=self.d/"plan.json"; txn=self.d/"txn-duplicate"
+  action={"key":"net.ipv4.tcp_congestion_control","value":"bbr"}
+  plan.write_text(json.dumps({"schema_version":1,"approved":[action,action]}))
+  p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
+  self.assertNotEqual(p.returncode,0); self.assertEqual(self.state.read_text(),"cubic")
+  plan.write_text(json.dumps({"schema_version":1,"approved":[{**action,"shell":"echo bad"}]}))
+  p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
+  self.assertNotEqual(p.returncode,0); self.assertEqual(self.state.read_text(),"cubic")
  def test_reject_unknown_key_before_write(self):
   plan=self.d/"plan.json"; txn=self.d/"txn"
   plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.ip_forward","value":"1"}]}))
