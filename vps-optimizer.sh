@@ -105,6 +105,126 @@ current_int(){ sysctl -n "$1" 2>/dev/null | awk '{print $1}' | grep -E '^[0-9]+
 
 apply_plan(){
   make_plan
+  if (("${#PLAN[@]}" == 0)); then
+    log '没有发现需要修改的安全参数；保留当前内核设置。'
+    return
+  fi
+  {
+    echo '# Managed by VPS Optimizer; review before manual edits.'
+    echo "# Version=$APP_VERSION Profile=$PROFILE Generated=$(date -Is)"
+    local p; for p in "${PLAN[@]}"; do printf '%s = %s\n' "${p%%=*}" "${p#*=}"; done
+  } > "$CONF"
+  sysctl -p "$CONF" 2>&1 | tee -a "$LOG"
+  log '已写入并加载保守优化配置。'
+}
+
+verify(){
+  local out="$RUN_DIR/after.txt"
+  capture "$out"
+  {
+    echo "VPS Optimizer $APP_VERSION"
+    echo "Run ID: $RUN_ID"
+    echo "OS: $OS_ID $OS_VERSION"
+    echo "Kernel: $(uname -r)"
+    echo "CPU: $CPU_CORES cores; RAM: $RAM_MB MiB; profile: $PROFILE"
+    echo "NIC: ${NIC:-unknown}; qdisc candidate: ${QDISC:-none}"
+    echo "BBR active: $(grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null && echo yes || echo no)"
+    echo "TCP congestion: $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"
+    echo "Default qdisc: $(sysctl -n net.core.default_qdisc 2>/dev/null || echo unknown)"
+    echo "Reboot required for newly installed kernel: $REBOOT_REQUIRED"
+    echo "Baseline: $RUN_DIR/before.txt"
+    echo "After: $RUN_DIR/after.txt"
+    echo "Log: $LOG"
+    echo
+    echo '===== Before/after selected sysctl ====='
+    for k in net.ipv4.tcp_congestion_control net.core.default_qdisc net.core.rmem_max net.core.wmem_max net.core.netdev_max_backlog net.core.somaxconn net.ipv4.tcp_max_syn_backlog; do
+      printf '%-40s before=%-20s after=%s\n' "$k" "$(awk -F '\t' -v k="$k" '$1==k{print $2}' "$BASE/backup/sysctl-before.tsv" 2>/dev/null || true)" "$(sysctl -n "$k" 2>/dev/null || echo unavailable)"
+    done
+  } | tee "$RUN_DIR/summary.txt"
+}
+
+run_all(){
+  require_root
+  mkdir -p "$RUN_DIR"; chmod 700 "$BASE" "$BASE/runs" "$RUN_DIR"
+  touch "$LOG"
+  system_info
+  log "VPS Optimizer $APP_VERSION started; OS=$OS_ID $OS_VERSION kernel=$(uname -r) CPU=$CPU_CORES RAM=${RAM_MB}MiB profile=$PROFILE"
+  log '第 1/6 步：采集优化前完整基线并保存。'
+  capture "$RUN_DIR/before.txt"
+  save_rollback
+  log '第 2/6 步：检查/补齐 BBR。'
+  try_bbr
+  log '第 3/6 步：生成资源自适应方案。'
+  make_plan
+  printf '检测结果：%s / %s核 / %sMiB / 档位=%s / BBR=%s / qdisc=%s\n' "$OS_ID $OS_VERSION" "$CPU_CORES" "$RAM_MB" "$PROFILE" "$BBR_READY" "${QDISC:-none}" | tee -a "$LOG"
+  log '第 4/6 步：应用优化参数。'
+  apply_plan
+  log '第 5/6 步：复测并保存优化后完整状态。'
+  verify
+  log '第 6/6 步：生成报告。'
+  echo
+  echo "完成。所有数据保存在：$RUN_DIR"
+  echo "报告：$RUN_DIR/summary.txt"
+  echo "完整基线：$RUN_DIR/before.txt"
+  echo "优化后数据：$RUN_DIR/after.txt"
+  echo "运行日志：$LOG"
+  echo "回滚命令：bash vps-optimizer.sh rollback"
+  if (( REBOOT_REQUIRED )); then warn '已安装发行版标准内核，但需要维护窗口手动重启后，BBR 才可能可用。未自动重启。'; fi
+  if (( ! BBR_READY )); then warn '当前运行内核仍未启用 BBR；请在确认新内核可正常启动后安排重启，再运行本工具复测。'; fi
+}
+
+rollback(){
+  require_root
+  local state="$BASE/backup/sysctl-before.tsv"
+  [[ -f "$state" ]] || die '没有回滚快照。'
+  mkdir -p "$RUN_DIR"; touch "$LOG"
+  if [[ -f "$BASE/backup/original-sysctl.conf.existed" ]]; then
+    cp -a "$BASE/backup/original-sysctl.conf" "$CONF"
+  elif [[ -f "$BASE/backup/original-sysctl.conf.absent" ]]; then
+    rm -f "$CONF"
+  else
+    warn '未找到原始配置文件状态标记；不会擅自删除现有配置。'
+  fi
+  while IFS=
+
+case "${1:-run}" in
+  run|start) run_all ;;
+  detect) require_root; mkdir -p "$RUN_DIR"; touch "$LOG"; capture "$RUN_DIR/detect.txt"; echo "检测结果：$RUN_DIR/detect.txt" ;;
+  rollback) rollback ;;
+  help|-h|--help) echo '用法：sudo bash vps-optimizer.sh [run|detect|rollback]；默认 run：检测→保存基线→处理BBR→优化→复测→报告。' ;;
+  *) echo '未知命令。使用 help 查看用法。' >&2; exit 2 ;;
+esac
+ || echo 0; }
+max_int(){ local a="$1" b="$2"; (( a > b )) && echo "$a" || echo "$b"; }
+
+make_plan(){
+  PLAN=()
+  # Only change congestion control when the running kernel confirms BBR is available.
+  if (( BBR_READY )); then
+    PLAN+=("net.ipv4.tcp_congestion_control=bbr")
+    [[ -n "$QDISC" && "$QDISC" == fq ]] && PLAN+=("net.core.default_qdisc=fq")
+  fi
+
+  # Preserve the kernel's TCP autotuning triplets. Raise global socket caps only
+  # when they are below the existing TCP autotuning maxima; never shrink them.
+  local tcp_rmem_max tcp_wmem_max rmem_now wmem_now
+  tcp_rmem_max="$(sysctl -n net.ipv4.tcp_rmem 2>/dev/null | awk '{print $3}')"
+  tcp_wmem_max="$(sysctl -n net.ipv4.tcp_wmem 2>/dev/null | awk '{print $3}')"
+  rmem_now="$(current_int net.core.rmem_max)"
+  wmem_now="$(current_int net.core.wmem_max)"
+  [[ "$tcp_rmem_max" =~ ^[0-9]+$ ]] || tcp_rmem_max=0
+  [[ "$tcp_wmem_max" =~ ^[0-9]+$ ]] || tcp_wmem_max=0
+  local rmem_target wmem_target
+  rmem_target="$(max_int "$rmem_now" "$tcp_rmem_max")"
+  wmem_target="$(max_int "$wmem_now" "$tcp_wmem_max")"
+  (( rmem_target > rmem_now )) && PLAN+=("net.core.rmem_max=$rmem_target")
+  (( wmem_target > wmem_now )) && PLAN+=("net.core.wmem_max=$wmem_target")
+  # Queue limits, tcp_rmem/tcp_wmem, MTU, IPv6, firewall and routes are
+  # intentionally left unchanged unless measured evidence justifies a change.
+}
+
+apply_plan(){
+  make_plan
   {
     echo '# Managed by VPS Optimizer; review before manual edits.'
     echo "# Version=$APP_VERSION Profile=$PROFILE Generated=$(date -Is)"
@@ -186,30 +306,47 @@ case "${1:-run}" in
   help|-h|--help) echo '用法：sudo bash vps-optimizer.sh [run|detect|rollback]；默认 run：检测→保存基线→处理BBR→优化→复测→报告。' ;;
   *) echo '未知命令。使用 help 查看用法。' >&2; exit 2 ;;
 esac
+\t' read -r key value; do
+    [[ -n "$key" && -n "$value" ]] && sysctl -w "$key=$value" >>"$LOG" 2>&1 || true
+  done < "$state"
+  log '已恢复首次运行前保存的 sysctl 值及本工具配置文件。'
+  log 'BBR 内核模块可能仍保持加载，但当前拥塞控制算法已按快照恢复；无需卸载模块。'
+}
+
+case "${1:-run}" in
+  run|start) run_all ;;
+  detect) require_root; mkdir -p "$RUN_DIR"; touch "$LOG"; capture "$RUN_DIR/detect.txt"; echo "检测结果：$RUN_DIR/detect.txt" ;;
+  rollback) rollback ;;
+  help|-h|--help) echo '用法：sudo bash vps-optimizer.sh [run|detect|rollback]；默认 run：检测→保存基线→处理BBR→优化→复测→报告。' ;;
+  *) echo '未知命令。使用 help 查看用法。' >&2; exit 2 ;;
+esac
  || echo 0; }
 max_int(){ local a="$1" b="$2"; (( a > b )) && echo "$a" || echo "$b"; }
 
 make_plan(){
   PLAN=()
-  (( BBR_READY )) && PLAN+=("net.ipv4.tcp_congestion_control=bbr")
-  [[ -n "$QDISC" ]] && PLAN+=("net.core.default_qdisc=$QDISC")
-  local backlog somax syn
-  case "$PROFILE" in
-    small)
-      PLAN+=("net.core.rmem_max=4194304" "net.core.wmem_max=4194304" "net.ipv4.tcp_rmem=4096 87380 4194304" "net.ipv4.tcp_wmem=4096 65536 4194304")
-      backlog=2048; somax=4096; syn=1024 ;;
-    medium)
-      PLAN+=("net.core.rmem_max=8388608" "net.core.wmem_max=8388608" "net.ipv4.tcp_rmem=4096 87380 8388608" "net.ipv4.tcp_wmem=4096 65536 8388608")
-      backlog=4096; somax=2048; syn=2048 ;;
-    large)
-      PLAN+=("net.core.rmem_max=16777216" "net.core.wmem_max=16777216" "net.ipv4.tcp_rmem=4096 87380 16777216" "net.ipv4.tcp_wmem=4096 65536 16777216")
-      backlog=8192; somax=4096; syn=4096 ;;
-  esac
-  # Never reduce an existing queue limit: use the greater of current and profile baseline.
-  backlog="$(max_int "$backlog" "$(current_int net.core.netdev_max_backlog)")"
-  somax="$(max_int "$somax" "$(current_int net.core.somaxconn)")"
-  syn="$(max_int "$syn" "$(current_int net.ipv4.tcp_max_syn_backlog)")"
-  PLAN+=("net.core.netdev_max_backlog=$backlog" "net.core.somaxconn=$somax" "net.ipv4.tcp_max_syn_backlog=$syn")
+  # Only change congestion control when the running kernel confirms BBR is available.
+  if (( BBR_READY )); then
+    PLAN+=("net.ipv4.tcp_congestion_control=bbr")
+    [[ -n "$QDISC" && "$QDISC" == fq ]] && PLAN+=("net.core.default_qdisc=fq")
+  fi
+
+  # Preserve the kernel's TCP autotuning triplets. Raise global socket caps only
+  # when they are below the existing TCP autotuning maxima; never shrink them.
+  local tcp_rmem_max tcp_wmem_max rmem_now wmem_now
+  tcp_rmem_max="$(sysctl -n net.ipv4.tcp_rmem 2>/dev/null | awk '{print $3}')"
+  tcp_wmem_max="$(sysctl -n net.ipv4.tcp_wmem 2>/dev/null | awk '{print $3}')"
+  rmem_now="$(current_int net.core.rmem_max)"
+  wmem_now="$(current_int net.core.wmem_max)"
+  [[ "$tcp_rmem_max" =~ ^[0-9]+$ ]] || tcp_rmem_max=0
+  [[ "$tcp_wmem_max" =~ ^[0-9]+$ ]] || tcp_wmem_max=0
+  local rmem_target wmem_target
+  rmem_target="$(max_int "$rmem_now" "$tcp_rmem_max")"
+  wmem_target="$(max_int "$wmem_now" "$tcp_wmem_max")"
+  (( rmem_target > rmem_now )) && PLAN+=("net.core.rmem_max=$rmem_target")
+  (( wmem_target > wmem_now )) && PLAN+=("net.core.wmem_max=$wmem_target")
+  # Queue limits, tcp_rmem/tcp_wmem, MTU, IPv6, firewall and routes are
+  # intentionally left unchanged unless measured evidence justifies a change.
 }
 
 apply_plan(){
