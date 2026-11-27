@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 generate_report(){
-  local host="$1" report="$2" diagnosis="$3" output="$4"
-  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$output"
+  local host="$1" report="$2" diagnosis="$3" identity="$4" output="$5"
+  python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output"
 }
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
@@ -13,13 +13,15 @@ interactive_run(){
     python3 "$ROOT_DIR/tools/report_parser.py" "$NQ_REPORT" --output "$normalized" || { warn '报告解析失败；不使用该报告作为优化依据。'; NQ_REPORT=''; }
   fi
   [[ -s "$normalized" ]] || printf '{"source":"unavailable","warnings":["未提供可解析的 NodeQuality 结构化数据"]}\n' > "$normalized"
-  identity_check "$RUN_DIR/host.json" "$normalized" | tee "$RUN_DIR/identity.txt" || true
-  diagnose_host "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/diagnosis.json"
+  local identity_rc=0
+  python3 "$ROOT_DIR/tools/identity_check.py" "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/identity.json" || identity_rc=$?
+  if (( identity_rc != 0 )); then warn '报告身份无法确认或存在差异；报告数据不会作为优化依据。'; fi
+  diagnose_host "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/identity.json" "$RUN_DIR/diagnosis.json"
   python3 "$ROOT_DIR/tools/approve_plan.py" "$RUN_DIR/diagnosis.json" "$RUN_DIR/approved-plan.json"
   if [[ -s "$RUN_DIR/approved-plan.json" ]]; then
     apply_approved_plan "$RUN_DIR/approved-plan.json"
     collect_host "$RUN_DIR/host-after.json"
   fi
-  generate_report "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/diagnosis.json" "$RUN_DIR/final-report.md"
+  generate_report "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/diagnosis.json" "$RUN_DIR/identity.json" "$RUN_DIR/final-report.md"
   log "流程结束。报告：$RUN_DIR/final-report.md"
 }
