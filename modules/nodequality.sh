@@ -30,7 +30,7 @@ nodequality_run(){
   local dest="$1" script="$dest/NodeQuality.sh"
   mkdir -p "$dest"
   warn '自动模式将调用 NodeQuality 官方脚本。执行前先下载到本地，不使用 curl | bash。'
-  curl --fail --location --silent --show-error --max-time 30 https://raw.githubusercontent.com/LloydAsp/NodeQuality/main/NodeQuality.sh -o "$script" || { warn '下载 NodeQuality 失败'; return 1; }
+  curl --fail --location --silent --show-error --max-time 30 https://raw.githubusercontent.com/LloydAsp/NodeQuality/a92fca6c0067df29ddd03fdc2fee6f3000f64545/NodeQuality.sh -o "$script" || { warn '下载 NodeQuality 失败'; return 1; }
   # Basic integrity/safety gate: show the source and require explicit consent.
   printf '\n即将执行 NodeQuality 官方脚本（第三方代码），请先检查：%s\n确认执行请输入 RUN：' "$script"
   read -r approval
