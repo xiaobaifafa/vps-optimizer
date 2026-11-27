@@ -28,7 +28,7 @@ def decode_record(record):
  data=record.get("data",record)
  encoded=data.get("result")
  if not isinstance(encoded,str) or not encoded: raise ValueError("record JSON 不包含 data.result 字段")
- try: blob=base64.b64decode(re.sub(r"\\s+","",encoded),validate=True)
+ try: blob=base64.b64decode(re.sub(r"[\\s]+","",encoded),validate=True)
  except Exception as e: raise ValueError("NodeQuality result 不是有效 Base64") from e
  if len(blob)>MAX_ZIP: raise ValueError("NodeQuality ZIP 超过 100 MiB 限制")
  try:
