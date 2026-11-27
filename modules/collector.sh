@@ -27,5 +27,6 @@ d={"collected_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),
 "network":{"public_ipv4":os.getenv("ipv4") or None,"public_ipv6":os.getenv("ipv6") or None,"interface":os.getenv("nic") or None,"mtu":int(os.getenv("mtu") or 0) or None,"congestion_control":os.getenv("cc"),"available_congestion_controls":os.getenv("available_cc","").split(),"qdisc":os.getenv("qdisc")}}
 with open(sys.argv[1],"w") as f: json.dump(d,f,indent=2,ensure_ascii=False)
 PY
+  python3 "$ROOT_DIR/tools/resource_enrich.py" "$output"
   chmod 600 "$output"
 }
