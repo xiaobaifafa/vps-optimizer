@@ -19,5 +19,5 @@ class NodeQualityRulesTests(unittest.TestCase):
   out=self.run_rules(report,{"trusted_for_report_derived_diagnosis":True})
   ids={x["id"] for x in out["recommendations"]}
   self.assertIn("nq-ip-blacklist",ids); self.assertIn("nq-ip-proxy-risk",ids); self.assertIn("nq-international-latency",ids)
-  self.assertEqual(out["metrics"]["speedtest"]["average_download_mbps"],3200.0)
+  self.assertEqual(out["metrics"]["speedtest"]["average_download_mbps"],3200.0)\n  self.assertEqual(out["metrics"]["speedtest"]["average_upload_mbps"],800.0)\n  self.assertEqual(out["metrics"]["speedtest"]["average_download_delay_ms"],20.0)
 if __name__=="__main__": unittest.main()
