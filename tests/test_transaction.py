@@ -78,6 +78,12 @@ raise SystemExit(2)
   plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":True}]}))
   p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
   self.assertNotEqual(p.returncode,0); self.assertEqual(config.read_text(),"# admin config\\n"); self.assertEqual(self.state.read_text(),"cubic")
+ def test_approved_recommendation_metadata_is_accepted(self):
+  plan=self.d/"plan.json"; txn=self.d/"txn-recommendation"
+  plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":False,"recommendation_id":"tcp-bbr-review"}]}))
+  subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,check=True)
+  self.assertEqual(self.state.read_text(),"bbr")
+  self.assertEqual(json.loads((txn/"journal.json").read_text())["approved_actions"][0]["recommendation_id"],"tcp-bbr-review")
  def test_rejects_unapproved_sysctl_value(self):
   plan=self.d/"plan.json"; txn=self.d/"txn-bad-value"
   plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr;touch /tmp/pwned"}]}))
