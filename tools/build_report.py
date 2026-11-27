@@ -17,7 +17,7 @@ def safe_scalar_rows(obj,prefix="",limit=60):
  if isinstance(obj,dict):
   for k,v in obj.items():
    key=str(k)
-   if any(x in key.lower() for x in ("password","token","secret","credential","authorization","cookie","private_key")): continue
+   if any(x in key.lower() for x in ("password","token","secret","credential","authorization","cookie","private_key","privatekey","api_key","apikey","email","ssh_key")): continue
    rows.extend(safe_scalar_rows(v,f"{prefix}.{key}" if prefix else key,limit-len(rows)))
    if len(rows)>=limit: break
  elif isinstance(obj,list):
