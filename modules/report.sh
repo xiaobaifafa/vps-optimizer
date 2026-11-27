@@ -25,7 +25,7 @@ interactive_run(){
   [[ -s "$normalized" ]] || printf '{"source":"unavailable","warnings":["未提供可解析的 NodeQuality 结构化数据"]}\n' > "$normalized"
   local identity_rc=0
   python3 "$ROOT_DIR/tools/identity_check.py" "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/identity.json" || identity_rc=$?
-  if (( identity_rc != 0 )); then warn '报告身份无法确认或存在差异；报告数据不会作为优化依据。'; fi
+  if (( identity_rc != 0 )); then warn '报告身份或测试时效核验未通过；报告数据不会作为优化依据。'; fi
   diagnose_host "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/identity.json" "$RUN_DIR/diagnosis.json"
   python3 "$ROOT_DIR/tools/approve_plan.py" "$RUN_DIR/diagnosis.json" "$RUN_DIR/approved-plan.json"
   local approved_count
