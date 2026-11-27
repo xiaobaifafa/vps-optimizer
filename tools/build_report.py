@@ -36,6 +36,22 @@ if isinstance(rawdata,dict) and rawdata:
   if rows:
    lines.append(f"### {section}")
    for key,value in rows: lines.append(f"- {key}: {value}")
+resources=host.get("resources",{})
+memory=resources.get("memory",{})
+if memory:
+ lines += ["","## 资源状态",f"- MemAvailable：{memory.get('MemAvailable_bytes')} bytes",f"- Swap：{memory.get('SwapFree_bytes')} / {memory.get('SwapTotal_bytes')} bytes 可用/总量"]
+for fs in resources.get("filesystems",[]):
+ lines.append(f"- 文件系统 {fs.get('mount')}：使用 {fs.get('use_percent')}%，剩余 {fs.get('free_bytes')} bytes")
+if resources.get("conntrack_max"):
+ lines.append(f"- Conntrack：{resources.get('conntrack_count')} / {resources.get('conntrack_max')}")
+if resources.get("tcp_counters"):
+ lines.append("- TCP 累计计数："+", ".join(f"{k}={v}" for k,v in resources["tcp_counters"].items()))
+if resources.get("tcp_extended_counters"):
+ lines.append("- TCP 扩展累计计数："+", ".join(f"{k}={v}" for k,v in resources["tcp_extended_counters"].items()))
+if resources.get("failed_systemd_units") is not None:
+ lines.append(f"- systemd 失败单元数：{resources.get('failed_systemd_units')}")
+if resources.get("kernel_oom_log_matches") is not None:
+ lines.append(f"- 本次启动 OOM 关键词匹配数：{resources.get('kernel_oom_log_matches')}")
 probe_before=sys.argv[6] if len(sys.argv)>6 else ""
 host_after_path=sys.argv[7] if len(sys.argv)>7 else ""
 probe_after=sys.argv[8] if len(sys.argv)>8 else ""
