@@ -1,7 +1,7 @@
 import base64,hashlib,importlib.util,io,json,sys,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
-spec=importlib.util.spec_from_file_location("fetch_nq",Path(__file__).resolve().parents[1]/"tools"/"fetch_nodequality_report.py")
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))\nimport report_parser\nspec=importlib.util.spec_from_file_location("fetch_nq",Path(__file__).resolve().parents[1]/"tools"/"fetch_nodequality_report.py")
 mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 class FetchNodeQualityTests(unittest.TestCase):
  def make_record(self):
@@ -27,6 +27,17 @@ class FetchNodeQualityTests(unittest.TestCase):
   expected=hashlib.sha1(payload.encode()).hexdigest()
   self.assertEqual(calls[1][1]["x-dynamic-sign-v"],expected)
   self.assertEqual(calls[1][1]["x-dynamic-sign-t"],"123456")
+ def test_browser_exported_record_json_import(self):
+  b=io.BytesIO()
+  with zipfile.ZipFile(b,"w") as z:
+   z.writestr("hardware_quality.json",'{"CPU":{"model":"Intel Xeon"}}')
+   z.writestr("header_info.log","报告时间：2026-11-28 12:30:00 CST")
+  record={"data":{"result":base64.b64encode(b.getvalue()).decode()}}
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"record.json"; p.write_text(json.dumps(record))
+   parsed=report_parser.parse(p)
+   self.assertIn("hardware_quality",parsed["data"])
+   self.assertEqual(parsed["data"]["hardware_quality"]["CPU"]["model"],"Intel Xeon")
  def test_rejects_zip_traversal(self):
   b=io.BytesIO()
   with zipfile.ZipFile(b,"w") as z: z.writestr("../bad.json","{}")
