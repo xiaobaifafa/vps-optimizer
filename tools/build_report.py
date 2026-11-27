@@ -55,6 +55,22 @@ if resources.get("kernel_oom_log_matches") is not None:
 probe_before=sys.argv[6] if len(sys.argv)>6 else ""
 host_after_path=sys.argv[7] if len(sys.argv)>7 else ""
 probe_after=sys.argv[8] if len(sys.argv)>8 else ""
+journal_path=sys.argv[9] if len(sys.argv)>9 else ""
+plan_path=sys.argv[10] if len(sys.argv)>10 else ""
+if plan_path:
+ try:
+  plan=json.load(open(plan_path))
+  lines += ["","## 用户确认与执行记录"]
+  for decision in plan.get("decisions",[]): lines.append(f"- {decision.get('id')}: {decision.get('decision')}")
+  for action in plan.get("approved",[]): lines.append(f"- 已批准动作：{action.get('key')}={action.get('value')}；持久化：{'是' if action.get('persist') else '否'}")
+ except (OSError,json.JSONDecodeError): lines += ["","## 用户确认与执行记录","- 无法读取审批记录"]
+if journal_path and __import__("os").path.isfile(journal_path):
+ try:
+  journal=json.load(open(journal_path))
+  lines += ["","## 优化事务状态",f"- 状态：{journal.get('status')}",f"- 已应用参数：{', '.join(journal.get('applied',[])) or '无'}",f"- 持久化配置：{'已配置' if journal.get('persistent_config') else '未启用'}"]
+  if journal.get("rollback_failures"): lines.append(f"- 回滚异常：{journal.get('rollback_failures')}")
+ except (OSError,json.JSONDecodeError): lines += ["","## 优化事务状态","- 无法读取事务日志"]
+
 if host_after_path:
  try:
   after=json.load(open(host_after_path))
@@ -80,5 +96,5 @@ if after_probe:
     lines.append(f"- {x['target']} 平均 RTT：{y['rtt_avg_ms']} → {x['rtt_avg_ms']} ms")
    if y.get("packet_loss_percent") is not None and x.get("packet_loss_percent") is not None:
     lines.append(f"- {x['target']} 丢包：{y['packet_loss_percent']}% → {x['packet_loss_percent']}%")
-lines += ["","## 验证边界","配置修改并通过即时读取验证，不等于性能已经改善。只有存在优化前后可比测试数据时，才报告性能改善。运行时 sysctl 修改不会自动持久化到重启后。"]
+lines += ["","## 验证边界","配置修改并通过即时读取验证，不等于性能已经改善。只有存在优化前后可比测试数据时，才报告性能改善。sysctl 是否持久化取决于用户在审批时是否明确选择；未选择持久化时仅对当前运行时生效。"]
 open(sys.argv[5],"w").write("\n".join(lines)+"\n")
