@@ -44,7 +44,7 @@ rawdata=report.get("data",{})
 if isinstance(rawdata,dict) and rawdata:
  lines += ["","## NodeQuality 原始测试指标摘录"]
  for section,obj in rawdata.items():
-  if section in ("_meta","_logs","preview","html_path"): continue
+  if section in ("_meta","_logs","_html_pages","preview","html_path"): continue
   rows=safe_scalar_rows(obj)
   if rows:
    lines.append(f"### {section}")
