@@ -13,7 +13,7 @@ nodequality_choose_report(){
     3)
       printf '请输入本地报告文件路径：'; read -r NQ_FILE
       [[ -f "$NQ_FILE" ]] || { warn '文件不存在'; return 1; }
-      local imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
+      local imported\n      imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
       cp -- "$NQ_FILE" "$imported"
       NQ_REPORT="$imported"
       ;;
@@ -25,10 +25,10 @@ nodequality_fetch_shared(){
   mkdir -p "$dest"
   # Fetch only the user-supplied public report page; never execute page content.
   curl --fail --location --silent --show-error --max-time 30 "$url" -o "$dest/report.html" || { warn '无法获取分享页'; return 1; }
-  NQ_REPORT="$dest/report.html"
+  # shellcheck disable=SC2034\n  NQ_REPORT="$dest/report.html"
 }
 nodequality_run(){
-  local dest="$1" script="$dest/NodeQuality.sh"
+  local dest script\n  dest="$1"\n  script="$dest/NodeQuality.sh"
   mkdir -p "$dest"
   warn '自动模式将调用 NodeQuality 官方脚本。执行前先下载到本地，不使用 curl | bash。'
   curl --fail --location --silent --show-error --max-time 30 https://raw.githubusercontent.com/LloydAsp/NodeQuality/a92fca6c0067df29ddd03fdc2fee6f3000f64545/NodeQuality.sh -o "$script" || { warn '下载 NodeQuality 失败'; return 1; }
@@ -38,7 +38,7 @@ nodequality_run(){
   [[ "$approval" == RUN ]] || { warn '用户取消 NodeQuality 执行'; return 1; }
   chmod 700 "$script"
   (cd "$dest" && bash "$script") || { warn 'NodeQuality 执行失败或被中断'; return 1; }
-  NQ_REPORT="$dest"
+  # shellcheck disable=SC2034\n  NQ_REPORT="$dest"
 }
 parse_report(){
   local file="$1"
