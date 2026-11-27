@@ -3,7 +3,8 @@ import json,sys,datetime
 host=json.load(open(sys.argv[1])); report=json.load(open(sys.argv[2])); diag=json.load(open(sys.argv[3])); identity=json.load(open(sys.argv[4]))
 lines=["# VPS Optimizer 3.0 诊断与优化报告","",f"生成时间：{datetime.datetime.now(datetime.timezone.utc).isoformat()}","","## VPS 信息",f"- 系统：{host.get('system',{}).get('os_id')} {host.get('system',{}).get('os_version')}",f"- 内核：{host.get('system',{}).get('kernel')}",f"- CPU：{host.get('hardware',{}).get('cpu_model')} / {host.get('hardware',{}).get('cpu_cores')} 核",f"- 内存：{host.get('hardware',{}).get('memory_bytes')} bytes",f"- 公网 IPv4：{host.get('network',{}).get('public_ipv4') or '未检测到'}","","## NodeQuality 报告",f"- 来源：{report.get('source')}",f"- 格式：{report.get('format','unknown')}",f"- 身份核验：{identity.get('status')}"]
 for w in report.get("warnings",[]): lines.append("- 注意："+w)
-nqdata=report.get("data",{})\nif isinstance(nqdata.get("_meta"),dict): nqdata=nqdata["_meta"]
+nqdata=report.get("data",{})
+if isinstance(nqdata.get("_meta"),dict): nqdata=nqdata["_meta"]
 if nqdata.get("network_quality_report_url"):
  lines.append("- NodeQuality 网络质量图表（补充链接）："+nqdata["network_quality_report_url"])
 if nqdata.get("upload_failed"):
