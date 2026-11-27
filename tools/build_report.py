@@ -44,6 +44,10 @@ for fs in resources.get("filesystems",[]):
  lines.append(f"- 文件系统 {fs.get('mount')}：使用 {fs.get('use_percent')}%，剩余 {fs.get('free_bytes')} bytes")
 if resources.get("conntrack_max"):
  lines.append(f"- Conntrack：{resources.get('conntrack_count')} / {resources.get('conntrack_max')}")
+cpu_sample=resources.get("cpu_sample_1s",{})
+if cpu_sample: lines.append(f"- CPU 1 秒采样：busy {cpu_sample.get('busy_percent')}%，iowait {cpu_sample.get('iowait_percent')}%，steal {cpu_sample.get('steal_percent')}%")
+for disk,metrics in resources.get("disk_sample_1s",{}).items():
+ lines.append(f"- 磁盘 {disk} 1 秒采样：读 {metrics.get('read_ops_per_sec')} IOPS / {metrics.get('avg_read_latency_ms')} ms，写 {metrics.get('write_ops_per_sec')} IOPS / {metrics.get('avg_write_latency_ms')} ms")
 if resources.get("tcp_counters"):
  lines.append("- TCP 累计计数："+", ".join(f"{k}={v}" for k,v in resources["tcp_counters"].items()))
 if resources.get("tcp_extended_counters"):
