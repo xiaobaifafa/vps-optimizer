@@ -23,7 +23,7 @@ for label,hostval,keys in [
  if label=="IPv4" and rv is None:
   candidates=[]
   for value in flat.values():
-   candidates.extend(re.findall(r"(?<![0-9])(?:[0-9]{1,3}\\.){3}[0-9]{1,3}(?![0-9])",value))
+   candidates.extend(re.findall(r"(?<![0-9])(?:[0-9]{1,3}[.]){3}[0-9]{1,3}(?![0-9])",value))
   candidates=list(dict.fromkeys(candidates))
   if len(candidates)==1: rv=candidates[0]
  if rv is not None and hostval is not None:
