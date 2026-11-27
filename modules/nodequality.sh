@@ -42,7 +42,8 @@ nodequality_run(){
   [[ "$approval" == RUN ]] || { warn '用户取消 NodeQuality 执行'; return 1; }
   chmod 700 "$script"
   (cd "$dest" && bash "$script") || { warn 'NodeQuality 执行失败或被中断'; return 1; }
-  # shellcheck disable=SC2034\n  NQ_REPORT="$dest"
+  # shellcheck disable=SC2034
+  NQ_REPORT="$dest"
 }
 parse_report(){
   local file="$1"
