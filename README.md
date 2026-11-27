@@ -1,6 +1,6 @@
 # VPS Optimizer 3.0（开发中）
 
-**智能 VPS 诊断与优化系统**。此分支实现模块化重构和 NodeQuality 双模式接入框架。
+**智能 VPS 诊断与优化系统**。v3.0 当前正在重构为证据驱动、模块化、可回滚的诊断与优化工具。
 
 ## 使用方式
 
@@ -9,30 +9,38 @@ sudo bash optimizer.sh help
 sudo bash optimizer.sh detect
 sudo bash optimizer.sh
 sudo bash optimizer.sh rollback
-sudo bash optimizer.sh parse /path/to/report.json
+sudo bash optimizer.sh parse /path/to/report.zip
 ```
 
-默认交互流程支持：
-1. 提交 NodeQuality 分享链接；
-2. 自动运行固定 commit 的 NodeQuality；
-3. 导入本地报告文件。
+## 当前实现
 
-三种来源进入统一解析和诊断流程。身份核验失败或无法验证时，不会将 NodeQuality 报告用于报告派生诊断。当前初始优化规则只在本机内核明确提供 BBR 时提出切换建议，并逐项询问 YES/NO。
+- 本机信息采集：系统、内核、虚拟化、CPU、内存、公网 IP、网卡、拥塞控制能力。
+- 资源采集：load average、uptime、Swap、文件系统空间、进程数量、网卡累计错误/丢弃计数、TCP 累计统计、失败 systemd 单元和 OOM 关键词计数（可用时）。
+- NodeQuality 输入：已有分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件。
+- 报告安全：不执行分享页 HTML；没有可信结构化数据时明确标记无法解析。
+- 身份核验：对报告中实际出现的 IP/CPU/核数等字段进行交叉检查；无法确认或不匹配时不信任报告。
+- 网络测试：用户主动输入 YES 后，对固定三个目标执行有限次数 ICMP 测试；可选进行优化后同目标复测。
+- 初始诊断：BBR 可用性、CPU load、磁盘空间、Swap、网卡累计错误、TCP 累计重传比例、失败服务和 OOM 日志线索。
+- 优化执行：逐项 YES/NO；仅允许经过白名单验证的 sysctl 动作；保存事务快照和日志，失败时尝试回滚。
+- 报告：输出本机信息、身份核验、诊断建议、可选优化前后快照及网络探测对照。
 
-## 安全边界
+## 重要限制
 
-- 本分支不应直接用于生产 VPS；尚未完成实机测试。
-- 自动模式下载固定上游 commit，不执行 curl pipe；执行第三方脚本前要求用户输入 RUN。
+- **本分支不应直接用于生产 VPS，尚未完成真实 VPS 实测。**
+- NodeQuality 官方脚本将测试结果 ZIP 上传到其服务端，并清理临时目录；自动模式会保存控制台输出并尝试提取分享链接。上传失败时不能凭空恢复测试 JSON。
+- NodeQuality 分享页目前仅保存 HTML；尚未验证公开结构化数据 API，因此不会声称已解析其中的硬件/IP/网络指标。
+- 网卡错误和 TCP 重传值目前是系统启动以来的累计计数，不等于当前瞬时丢包/重传率。
+- ICMP 可能被目标或线路过滤；ICMP 丢包不等于 TCP/HTTPS 业务丢包。
+- 当前优化仅支持少量经过验证的运行时 sysctl 动作；**不会自动持久化到重启后**。
 - 不自动更换内核、不自动重启、不修改 SSH、防火墙、路由、MTU 或 IPv6 开关。
-- 执行器只允许白名单 sysctl 键，先备份原值，再写入并读回验证；失败时尝试恢复。
-- 配置修改成功不等于网络性能改善。
-- 分享页 HTML 目前只保存和标记，未验证公开 JSON API 前不虚构测试指标。
+- 配置修改成功并通过即时读回验证，不代表性能改善。
 
-## 上游依赖
+## NodeQuality 上游
 
-NodeQuality: https://github.com/LloydAsp/NodeQuality  
-本项目以独立外部工具方式调用，不复制其源码。上游许可证为 AGPL-3.0；本项目保留独立调用边界。
+https://github.com/LloydAsp/NodeQuality
+
+上游许可证为 AGPL-3.0。本项目以固定 commit 的独立外部工具方式调用，不复制其源码。
 
 ## 验证
 
-GitHub Actions 会执行 Bash 语法检查、Python 编译和单元测试。CI 通过仍不等于真实 VPS 实测通过。见 `docs/ROADMAP.md` 和 `docs/ARCHITECTURE.md`。
+GitHub Actions 执行 Bash 语法检查、ShellCheck、Python 编译和单元测试。CI 通过不等于实机验证通过。详见 `docs/ROADMAP.md`、`docs/ARCHITECTURE.md` 和 `docs/SECURITY.md`。
