@@ -4,7 +4,7 @@ import json,subprocess,sys,os,base64,tempfile
 txn=sys.argv[1]; state=json.load(open(os.path.join(txn,"before.json")))
 journal_path=os.path.join(txn,"journal.json")
 journal=json.load(open(journal_path)) if os.path.isfile(journal_path) else {}
-if journal and journal.get("status") not in ("applied","rollback_failed","rollback_after_error"):
+if journal and journal.get("status") not in ("applying","applied","rollback_failed","rollback_after_error"):
  raise SystemExit("该事务不是可回滚状态："+str(journal.get("status")))
 allow={"net.ipv4.tcp_congestion_control"}
 failures=[]
