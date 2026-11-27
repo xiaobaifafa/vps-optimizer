@@ -41,6 +41,13 @@ nodequality_run(){
   script="$dest/NodeQuality.sh"
   run_log="$dest/nodequality-run.log"
   mkdir -p "$dest"
+  local missing=0 cmd avail_kb
+  for cmd in curl tar chroot mount umount base64 zip; do
+    if ! have "$cmd"; then warn "缺少 NodeQuality 依赖命令：$cmd"; missing=1; fi
+  done
+  (( missing == 0 )) || return 1
+  avail_kb="$(df -Pk "$dest" 2>/dev/null | awk 'NR==2 {print $4}')"
+  if [[ -n "$avail_kb" && "$avail_kb" -lt 1048576 ]]; then warn '可用磁盘空间不足 1 GiB，拒绝启动 NodeQuality 临时测试环境'; return 1; fi
   warn '自动模式将调用固定 commit 的 NodeQuality 官方脚本。'
   curl --fail --location --silent --show-error --max-time 30 https://raw.githubusercontent.com/LloydAsp/NodeQuality/a92fca6c0067df29ddd03fdc2fee6f3000f64545/NodeQuality.sh -o "$script" || { warn '下载 NodeQuality 失败'; return 1; }
   python3 "$ROOT_DIR/tools/prepare_nodequality.py" "$script" || return 1
