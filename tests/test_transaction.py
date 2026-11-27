@@ -15,6 +15,7 @@ if sys.argv[1]=='-n': print(open(p).read().strip()); raise SystemExit(0)
 if sys.argv[1]=='-w':
  open(p,'w').write(sys.argv[2].split('=',1)[1]); print(sys.argv[2]); raise SystemExit(0)
 if sys.argv[1]=='-p':
+ if os.environ.get('FAKE_SYSCTL_FAIL_P')=='1': raise SystemExit(1)
  for line in open(sys.argv[2]):
   line=line.strip()
   if line and not line.startswith('#') and '=' in line: open(p,'w').write(line.split('=',1)[1].strip())
@@ -44,6 +45,15 @@ raise SystemExit(2)
   journal=json.loads((txn/"journal.json").read_text()); journal["status"]="applying"; (txn/"journal.json").write_text(json.dumps(journal))
   subprocess.run([sys.executable,str(ROOT/"tools/rollback.py"),str(txn)],env=self.env,check=True)
   self.assertFalse(config.exists()); self.assertEqual(self.state.read_text(),"cubic")
+ def test_persistent_apply_failure_restores_config_and_runtime(self):
+  plan=self.d/"plan.json"; txn=self.d/"txn-fail"; conf=self.d/"sysctl-fail"; conf.mkdir()
+  self.env["VPS_OPTIMIZER_SYSCTL_DIR"]=str(conf); self.env["FAKE_SYSCTL_FAIL_P"]="1"
+  plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":True}]}))
+  p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
+  self.assertNotEqual(p.returncode,0)
+  self.assertFalse((conf/"99-vps-optimizer.conf").exists())
+  self.assertEqual(self.state.read_text(),"cubic")
+  self.assertEqual(json.loads((txn/"journal.json").read_text())["status"],"rolled_back")
  def test_restore_preexisting_managed_config(self):
   plan=self.d/"plan.json"; txn=self.d/"txn-existing"; conf=self.d/"sysctl-owned"; conf.mkdir()
   self.env["VPS_OPTIMIZER_SYSCTL_DIR"]=str(conf)
