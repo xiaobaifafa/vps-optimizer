@@ -37,7 +37,7 @@ def parse_zip_archive(archive):
 def parse(path):
  p=Path(path)
  if p.is_dir():
-  data={}; logs={}; zip_meta={}; files=[]
+  data={}; logs={}; zip_meta={}; html_pages=[]; files=[]
   for candidate in p.rglob("*"):
    files.append(candidate)
    if len(files)>MAX_FILES: return {"source":"nodequality","format":"directory","data":{},"warnings":["目录文件数量超过安全限制"]}
@@ -47,7 +47,7 @@ def parse(path):
     size=f.stat().st_size
     if size>MAX_TOTAL: continue
     if f.suffix.lower()==".json" and size<=MAX_MEMBER: data[f.stem]=json.loads(f.read_text(errors="replace"))
-    elif f.suffix.lower()==".log" and size<=MAX_MEMBER: logs[f.name]=f.read_text(errors="replace")
+    elif f.suffix.lower()==".log" and size<=MAX_MEMBER: logs[f.name]=f.read_text(errors="replace")\n    elif f.suffix.lower() in (".html",".htm"): html_pages.append(f.name)
     elif f.suffix.lower()==".zip":
      with zipfile.ZipFile(f) as archive: nested=parse_zip_archive(archive)
      for key,value in nested.get("data",{}).items():
