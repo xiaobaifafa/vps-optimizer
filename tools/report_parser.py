@@ -70,6 +70,10 @@ def parse(path):
    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
     normalized=parse_zip_archive(archive)
    normalized["record_meta"]=record_meta
+   meta=normalized.get("data",{}).get("_meta",{})
+   created=record_meta.get("created_at") or record_meta.get("createdAt") if isinstance(record_meta,dict) else None
+   if not meta.get("report_timestamp") and isinstance(created,str): meta["report_timestamp"]=created
+   meta["record_created_at"]=created
    return normalized
   return {"source":"nodequality","format":"json","data":obj,"warnings":[]}
  except json.JSONDecodeError: pass
