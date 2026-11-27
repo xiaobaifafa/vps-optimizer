@@ -23,6 +23,14 @@ with open(before_path,"w") as f: json.dump(before,f,indent=2)
 os.chmod(before_path,0o600)
 config_dir=os.environ.get("VPS_OPTIMIZER_SYSCTL_DIR","/etc/sysctl.d")
 config_path=os.path.join(config_dir,"99-vps-optimizer.conf")
+if os.path.isfile(config_path):
+ existing=open(config_path,"r",errors="replace").read()
+ if "# Managed by VPS Optimizer" in existing:
+  for action in actions:
+   if not action.get("persist",False):
+    key=action["key"]
+    if any(line.strip().split("=",1)[0].strip()==key for line in existing.splitlines() if "=" in line and not line.lstrip().startswith("#")):
+     raise SystemExit("现有工具管理配置已持久化该参数，但本次选择仅运行时生效；请先回滚旧事务或明确批准持久化变更。")
 config_before={"changed":bool(persistent),"existed":os.path.isfile(config_path),"content_b64":None,"mode":None}
 if persistent:
  os.makedirs(config_dir,exist_ok=True)
