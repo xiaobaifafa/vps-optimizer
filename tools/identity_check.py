@@ -24,7 +24,7 @@ for label,hostval,keys in [
   if label in ("IPv4","CPU"): match=(str(hostval).lower() in rv.lower() or rv.lower() in str(hostval).lower())
   elif label=="CPU cores":
    import re
-   nums=re.findall(r"\\d+",rv); match=bool(nums and int(nums[0])==int(hostval))
+   nums=re.findall(r"\d+",rv); match=bool(nums and int(nums[0])==int(hostval))
   else: match=True # memory report units/layout are not normalized yet; do not claim mismatch
   checks.append({"field":label,"host":hostval,"report":rv,"match":match})
 status="unverifiable" if not checks else ("matched" if all(x["match"] for x in checks) else "mismatch")
