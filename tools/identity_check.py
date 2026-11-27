@@ -17,7 +17,7 @@ def find(keys):
 for label,hostval,keys in [
  ("IPv4",h.get("network",{}).get("public_ipv4"),("ipv4","ip address","head.ip")),
  ("CPU",h.get("hardware",{}).get("cpu_model"),("cpu model","processor")),
- ("CPU cores",h.get("hardware",{}).get("cpu_cores"),("cpu cores","cores")),
+ ("CPU cores",h.get("hardware",{}).get("cpu_cores"),("cpu cores","cores")),\n ("memory bytes",h.get("hardware",{}).get("memory_bytes"),("memory.summary.total","memory total")),
 ]:
  rv=find(keys)
  if label=="CPU" and rv is None and hostval:
