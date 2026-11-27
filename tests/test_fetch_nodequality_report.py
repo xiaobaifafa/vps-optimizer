@@ -23,7 +23,7 @@ class FetchNodeQualityTests(unittest.TestCase):
   self.assertEqual(token,"ABCDEFGHIJKLMNOP")
   self.assertEqual(len(calls),2)
   record_url=mod.API+"/api/v1/record/ABCDEFGHIJKLMNOP"
-  payload="\\n\\n".join(["GET",record_url,mod.USER_AGENT,"203.0.113.9123456",""])
+  payload="\n\n".join(["GET",record_url,mod.USER_AGENT,"203.0.113.9123456",""])
   expected=hashlib.sha1(payload.encode()).hexdigest()
   self.assertEqual(calls[1][1]["x-dynamic-sign-v"],expected)
   self.assertEqual(calls[1][1]["x-dynamic-sign-t"],"123456")
