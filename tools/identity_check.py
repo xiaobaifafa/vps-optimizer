@@ -20,6 +20,9 @@ for label,hostval,keys in [
  ("CPU cores",h.get("hardware",{}).get("cpu_cores"),("cpu cores","cores")),
  ("memory bytes",h.get("hardware",{}).get("memory_bytes"),("memory total","memtotal"))]:
  rv=find(keys)
+ if label=="CPU" and rv is None and hostval:
+  matches=[v for v in flat.values() if str(hostval).lower() in v.lower()]
+  if matches: rv=str(hostval)
  if label=="IPv4" and rv is None:
   candidates=[]
   for value in flat.values():
@@ -33,8 +36,8 @@ for label,hostval,keys in [
    nums=re.findall(r"\d+",rv); match=bool(nums and int(nums[0])==int(hostval))
   else: match=True # memory report units/layout are not normalized yet; do not claim mismatch
   checks.append({"field":label,"host":hostval,"report":rv,"match":match})
-status="unverifiable" if not checks else ("matched" if all(x["match"] for x in checks) else "mismatch")
-result={"status":status,"checks":checks,"trusted_for_report_derived_diagnosis":status=="matched"}
+status="unverifiable" if len(checks)<2 else ("matched" if all(x["match"] for x in checks) else "mismatch")
+result={"status":status,"checks":checks,"trusted_for_report_derived_diagnosis":status=="matched","minimum_independent_checks":2}
 out=json.dumps(result,ensure_ascii=False,indent=2)
 if len(sys.argv)>3: open(sys.argv[3],"w").write(out)
 print(out)
