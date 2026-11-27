@@ -99,7 +99,7 @@ def disk_ticks():
  return result
 cpu_a=cpu_ticks(); disk_a=disk_ticks(); time.sleep(1); cpu_b=cpu_ticks(); disk_b=disk_ticks()
 if len(cpu_a)>=8 and len(cpu_b)>=8:
- delta=[max(0,b-a) for a,b in zip(cpu_a,cpu_b)]; total=sum(delta)
+ delta=[max(0,b-a) for a,b in zip(cpu_a,cpu_b)]; total=sum(delta[:8])
  if total:
   r["cpu_sample_1s"]={"busy_percent":round(100*(total-delta[3]-delta[4])/total,2),"iowait_percent":round(100*delta[4]/total,2),"steal_percent":round(100*delta[7]/total,2)}
 disk_sample={}
