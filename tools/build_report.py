@@ -56,6 +56,13 @@ if resources.get("failed_systemd_units") is not None:
  lines.append(f"- systemd 失败单元数：{resources.get('failed_systemd_units')}")
 if resources.get("kernel_oom_log_matches") is not None:
  lines.append(f"- 本次启动 OOM 关键词匹配数：{resources.get('kernel_oom_log_matches')}")
+security=resources.get("security_inventory",{})
+if security.get("ssh_effective_config"):
+ lines.append("- SSH 有效配置："+", ".join(f"{k}={v}" for k,v in security["ssh_effective_config"].items()))
+if security.get("firewall_service_states"):
+ lines.append("- 防火墙服务状态："+", ".join(f"{k}={v}" for k,v in security["firewall_service_states"].items()))
+if security.get("listening_ports") is not None:
+ lines.append("- 监听端口："+", ".join(security["listening_ports"]))
 probe_before=sys.argv[6] if len(sys.argv)>6 else ""
 host_after_path=sys.argv[7] if len(sys.argv)>7 else ""
 probe_after=sys.argv[8] if len(sys.argv)>8 else ""
