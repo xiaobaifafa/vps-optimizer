@@ -60,7 +60,7 @@ def parse(path):
   return {"source":"nodequality","format":"directory-json" if len(data)>1 else "directory-logs","data":data,"warnings":(["未发现可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
  if zipfile.is_zipfile(p):
   with zipfile.ZipFile(p) as archive: return parse_zip_archive(archive)
- if p.stat().st_size>MAX_MEMBER: return {"source":"nodequality","format":"unknown","data":{},"warnings":["文件超过 20 MiB 安全限制"]}
+ if p.stat().st_size>140*1024*1024: return {"source":"nodequality","format":"unknown","data":{},"warnings":["文件超过 140 MiB 安全限制"]}
  raw=p.read_text(errors="replace")
  try:
   obj=json.loads(raw)
@@ -75,7 +75,7 @@ def parse(path):
    if not meta.get("report_timestamp") and isinstance(created,str): meta["report_timestamp"]=created
    meta["record_created_at"]=created
    return normalized
-  return {"source":"nodequality","format":"json","data":obj,"warnings":[]}
+  if p.stat().st_size>MAX_MEMBER: return {"source":"nodequality","format":"unknown","data":{},"warnings":["普通 JSON/文本文件超过 20 MiB 安全限制"]}\n  return {"source":"nodequality","format":"json","data":obj,"warnings":[]}
  except json.JSONDecodeError: pass
  if p.suffix.lower() in (".html",".htm"):
   title=re.search(r"<title[^>]*>(.*?)</title>",raw,re.I|re.S)
