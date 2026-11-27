@@ -15,4 +15,9 @@ class ProbeTests(unittest.TestCase):
    result=mod.probe_https("https://example.com")
   self.assertEqual(result["status"],"ok"); self.assertEqual(result["http_status"],"204")
   self.assertAlmostEqual(result["tls_handshake_ms"],50.0)
+ def test_http_error_is_not_reported_as_transport_success(self):
+  fake=subprocess.CompletedProcess(["curl"],0,"0.010\\t0.030\\t0.080\\t0.120\\t0.150\\t503\\t104.16.123.96","")
+  with patch.object(mod.shutil,"which",return_value="/usr/bin/curl"),patch.object(mod.subprocess,"run",return_value=fake):
+   result=mod.probe_https("https://example.com")
+  self.assertEqual(result["status"],"http_error")
 if __name__=="__main__": unittest.main()
