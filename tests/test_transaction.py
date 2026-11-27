@@ -14,6 +14,11 @@ p=os.environ['FAKE_SYSCTL_STATE']
 if sys.argv[1]=='-n': print(open(p).read().strip()); raise SystemExit(0)
 if sys.argv[1]=='-w':
  open(p,'w').write(sys.argv[2].split('=',1)[1]); print(sys.argv[2]); raise SystemExit(0)
+if sys.argv[1]=='-p':
+ for line in open(sys.argv[2]):
+  line=line.strip()
+  if line and not line.startswith('#') and '=' in line: open(p,'w').write(line.split('=',1)[1].strip())
+ raise SystemExit(0)
 raise SystemExit(2)
 """)
   fake.chmod(0o755)
