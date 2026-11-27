@@ -42,7 +42,7 @@ import hashlib,sys
 from pathlib import Path
 p=Path(sys.argv[1]); data=p.read_bytes()
 expected="55cddcdf488682c642b1fc82b50c658717c19c4c"
-actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\\0"+data).hexdigest()
+actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\0"+data).hexdigest()
 if actual!=expected: raise SystemExit("NodeQuality launcher Git blob SHA-1 mismatch; refusing to execute")
 text=data.decode()
 old='raw_file_prefix="https://raw.githubusercontent.com/LloydAsp/NodeQuality/refs/heads/main"'
