@@ -22,9 +22,15 @@ nodequality_choose_report(){
   esac
 }
 nodequality_fetch_shared(){
-  local url="$1" dest="$2"
+  local url="$1" dest="$2" archive="$2/nodequality-record.zip"
   mkdir -p "$dest"
-  # Fetch only the user-supplied public report page; never execute page content.
+  if python3 "$ROOT_DIR/tools/fetch_nodequality_report.py" "$url" --output "$archive" --meta-output "$dest/record-meta.json"; then
+    log "NodeQuality 分享报告 API 已解析，原始 ZIP：$archive"
+    # shellcheck disable=SC2034
+    NQ_REPORT="$archive"
+    return 0
+  fi
+  warn 'NodeQuality API 读取失败，退回保存分享页 HTML；HTML 不会被误当作测试指标。'
   curl --fail --location --silent --show-error --max-time 30 "$url" -o "$dest/report.html" || { warn '无法获取分享页'; return 1; }
   # shellcheck disable=SC2034
   NQ_REPORT="$dest/report.html"
