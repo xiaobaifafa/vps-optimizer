@@ -1,11 +1,12 @@
 #!/usr/bin/env python3
-"""Add resource inventory using Python stdlib only; read-only."""
-import json,sys,os,shutil
+"""Add read-only host resource inventory using Python standard library only."""
+import json,sys,os,shutil,resource
 p=sys.argv[1]
 with open(p) as f: d=json.load(f)
-try: d.setdefault("resources",{})["load_average"]=list(os.getloadavg())
+r=d.setdefault("resources",{})
+try: r["load_average"]=list(os.getloadavg())
 except (AttributeError,OSError): pass
-try: d["resources"]["uptime_seconds"]=int(float(open("/proc/uptime").read().split()[0]))
+try: r["uptime_seconds"]=int(float(open("/proc/uptime").read().split()[0]))
 except (OSError,ValueError,IndexError): pass
 try:
  mem={}
@@ -13,16 +14,36 @@ try:
   k,_,v=line.partition(":")
   if k in ("SwapTotal","SwapFree","MemAvailable","MemTotal"):
    mem[k+"_bytes"]=int(v.split()[0])*1024
- d["resources"]["memory"]=mem
+ r["memory"]=mem
 except OSError: pass
-d["resources"]["filesystems"]=[]
+r["filesystems"]=[]
 for mount in ("/","/var","/tmp"):
  if os.path.exists(mount):
   try:
    u=shutil.disk_usage(mount)
-   if not any(x["mount"]==mount for x in d["resources"]["filesystems"]):
-    d["resources"]["filesystems"].append({"mount":mount,"total_bytes":u.total,"used_bytes":u.used,"free_bytes":u.free,"use_percent":round(100*u.used/u.total,1) if u.total else None})
+   if not any(x["mount"]==mount for x in r["filesystems"]):
+    r["filesystems"].append({"mount":mount,"total_bytes":u.total,"used_bytes":u.used,"free_bytes":u.free,"use_percent":round(100*u.used/u.total,1) if u.total else None})
   except OSError: pass
-try: d["resources"]["process_count"]=len(os.listdir("/proc"))-len([x for x in os.listdir("/proc") if not x.isdigit()])
+try: r["process_count"]=sum(1 for x in os.listdir("/proc") if x.isdigit())
 except OSError: pass
+try: r["open_files_soft_limit"]=resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+except (AttributeError,OSError): pass
+interfaces={}
+for name in os.listdir("/sys/class/net"):
+ if name=="lo": continue
+ counters={}
+ for key in ("rx_bytes","tx_bytes","rx_errors","tx_errors","rx_dropped","tx_dropped"):
+  try: counters[key]=int(open(f"/sys/class/net/{name}/statistics/{key}").read())
+  except (OSError,ValueError): pass
+ interfaces[name]=counters
+r["network_interfaces"]=interfaces
+try:
+ lines=open("/proc/net/snmp").read().splitlines()
+ for i,line in enumerate(lines[:-1]):
+  if line.startswith("Tcp:") and lines[i+1].startswith("Tcp:"):
+   keys=line.split()[1:]; vals=lines[i+1].split()[1:]
+   data=dict(zip(keys,vals))
+   r["tcp_counters"]={k:int(data[k]) for k in ("ActiveOpens","PassiveOpens","AttemptFails","EstabResets","InSegs","OutSegs","RetransSegs") if k in data}
+   break
+except (OSError,ValueError): pass
 with open(p,"w") as f: json.dump(d,f,ensure_ascii=False,indent=2)
