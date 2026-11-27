@@ -32,7 +32,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 - 资源采集：load average、uptime、Swap、文件系统空间、进程数量、文件描述符限制、网卡累计错误/丢弃计数、TCP/Conntrack 统计、PSI、CPU steal/iowait、磁盘 1 秒延迟采样、失败 systemd 单元和 OOM 关键词计数（可用时）。
 - NodeQuality 输入：通过签名记录 API 解析分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件；API 不可用时保存 HTML 作为未验证来源，支持导入浏览器导出的 record JSON。自动模式会在清理 BenchOS 前保留原始 JSON、日志和 ZIP，供优化猫直接分析。
 - 报告安全：不执行分享页 HTML；没有可信结构化数据时明确标记无法解析。
-- 身份核验：要求公网 IPv4 加 CPU 型号或核心数至少两个独立信号匹配，并检查 NodeQuality 测试时间；超过 30 天、时间未知或身份不匹配时不信任报告。
+- 身份核验：要求公网 IPv4 加 CPU 型号或核心数至少两个独立信号匹配；报告提供内存总量时额外核对（允许 20% 差异），虚拟化类型差异作为提示；同时检查测试时间。超过 30 天、时间未知或核心身份不匹配时不信任报告。
 - 网络测试：用户主动输入 YES 后，对固定目标执行有限次数 ICMP、TCP 443 连接、HTTPS DNS/TCP/TLS/TTFB 耗时和可用时的 tracepath/traceroute；可选进行优化后同目标复测。
 - 初始诊断：BBR 可用性、CPU load/steal/iowait、1 秒磁盘延迟采样、磁盘空间、Swap、网卡累计错误、TCP 累计重传/监听队列、Conntrack、PSI、失败服务、OOM 日志线索、SSH 有效配置、防火墙服务状态和监听端口。SSH/防火墙建议仅提示，不自动修改。
 - 优化执行：每项修改分别确认 YES/NO；持久化另行确认；仅允许白名单 sysctl 动作；保存原值、配置备份和事务日志，失败时回滚并读回验证。
