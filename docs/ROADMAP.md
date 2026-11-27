@@ -26,7 +26,7 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Implement signed NodeQuality record API fetch and ZIP decoding with unit tests; live API compatibility still requires VPS verification.
 - [ ] Validate identity matching against real NodeQuality JSON (IP, CPU, memory, virtualization and test timestamp).
 - [x] Add bounded TCP connect and HTTPS timing; distinguish ICMP filtering from application reachability.
-- [ ] Add route tracing with bounded runtime and hop-level parsing.
+- [x] Add bounded tracepath/traceroute collection when the utility is available; hop output is retained for analysis.
 - [x] Add initial evidence-backed rules for CPU/memory/I/O PSI, OOM clues, disk capacity, NIC errors, TCP counters/backlog, conntrack and failed services.
 - [ ] Add CPU steal/iowait deltas, disk latency/IOPS sampling, NIC queue diagnostics and security posture rules.
 - [x] Implement versioned plan schema, strict sysctl key/value allow-list, BBR availability precondition, per-item YES/NO and separate persistence approval.
