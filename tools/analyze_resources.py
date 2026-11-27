@@ -42,7 +42,7 @@ for key,label in (("ListenOverflows","监听队列溢出"),("ListenDrops","监�
  if isinstance(value,int) and value>0:
   rec.append({"id":"tcp-"+key.lower(),"category":"network","name":f"发现累计 TCP {label}计数","evidence":[f"{key} 自启动以来累计值：{value}"],"recommendation":"需在固定时间窗口内差分采样，并结合服务监听队列和应用日志定位；累计值不能代表当前故障。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
 psi=r.get("pressure_stall_information",{})
-for resource_name,kind,label in (("memory","some","内存"),("io","some","I/O")):
+for resource_name,kind,label in (("cpu","some","CPU"),("memory","some","内存"),("io","some","I/O")):
  avg=psi.get(resource_name,{}).get(kind,{}).get("avg10")
  if isinstance(avg,(int,float)) and avg>=10:
   rec.append({"id":"psi-"+resource_name,"category":resource_name,"name":f"{label}压力指标偏高","evidence":[f"PSI {resource_name} some avg10={avg:.2f}%"],"recommendation":"结合业务高峰、进程、磁盘延迟和内存回收分析；PSI 是压力时间占比，不是资源使用率。","risk":"medium","requires_confirmation":False,"decision":"informational","action":None})
