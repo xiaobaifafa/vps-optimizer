@@ -18,5 +18,6 @@ class ReportTests(unittest.TestCase):
    subprocess.run([sys.executable,str(ROOT/"tools/build_report.py"),str(files[0]),str(files[2]),str(files[3]),str(files[4]),str(out),str(before),str(files[1]),str(after_probe)],check=True)
    text=out.read_text()
    self.assertIn("cubic → bbr",text); self.assertIn("100 → 90 ms",text)
-   self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text)\n   self.assertIn("20 → 15 ms",text); self.assertIn("150 → 120 ms",text)
+   self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text)
+   self.assertIn("20 → 15 ms",text); self.assertIn("150 → 120 ms",text)
 if __name__=="__main__": unittest.main()
