@@ -100,5 +100,17 @@ if after_probe:
     lines.append(f"- {x['target']} 平均 RTT：{y['rtt_avg_ms']} → {x['rtt_avg_ms']} ms")
    if y.get("packet_loss_percent") is not None and x.get("packet_loss_percent") is not None:
     lines.append(f"- {x['target']} 丢包：{y['packet_loss_percent']}% → {x['packet_loss_percent']}%")
+  tb={x.get("target"):x for x in before.get("tcp_results",[])}
+  for x in after_probe.get("tcp_results",[]):
+   y=tb.get(x.get("target"),{})
+   if y.get("connect_avg_ms") is not None and x.get("connect_avg_ms") is not None:
+    lines.append(f"- TCP {x['target']} 连接耗时：{y['connect_avg_ms']} → {x['connect_avg_ms']} ms")
+  hb={x.get("url"):x for x in before.get("https_results",[])}
+  for x in after_probe.get("https_results",[]):
+   y=hb.get(x.get("url"),{})
+   if y.get("total_ms") is not None and x.get("total_ms") is not None:
+    lines.append(f"- HTTPS {x['url']} 总耗时：{y['total_ms']} → {x['total_ms']} ms")
+   if y.get("tls_handshake_ms") is not None and x.get("tls_handshake_ms") is not None:
+    lines.append(f"- HTTPS {x['url']} TLS 握手：{y['tls_handshake_ms']} → {x['tls_handshake_ms']} ms")
 lines += ["","## 验证边界","配置修改并通过即时读取验证，不等于性能已经改善。只有存在优化前后可比测试数据时，才报告性能改善。sysctl 是否持久化取决于用户在审批时是否明确选择；未选择持久化时仅对当前运行时生效。"]
 open(sys.argv[5],"w").write("\n".join(lines)+"\n")
