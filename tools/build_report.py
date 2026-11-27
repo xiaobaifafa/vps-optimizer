@@ -12,6 +12,30 @@ if nqdata.get("upload_failed"):
 for c in identity.get("checks",[]): lines.append(f"- 核验 {c['field']}：{'一致' if c['match'] else '不一致'}")
 lines += ["","## 诊断建议"]
 for x in diag.get("recommendations",[]): lines += [f"### {x['name']}",f"- 分类：{x['category']}",f"- 证据：{'；'.join(x.get('evidence',[]))}",f"- 建议：{x['recommendation']}",f"- 风险：{x['risk']}",f"- 决策：{x.get('decision')}"]
+def safe_scalar_rows(obj,prefix="",limit=60):
+ rows=[]
+ if isinstance(obj,dict):
+  for k,v in obj.items():
+   key=str(k)
+   if any(x in key.lower() for x in ("password","token","secret","credential","authorization","cookie","private_key")): continue
+   rows.extend(safe_scalar_rows(v,f"{prefix}.{key}" if prefix else key,limit-len(rows)))
+   if len(rows)>=limit: break
+ elif isinstance(obj,list):
+  for n,v in enumerate(obj[:20]):
+   rows.extend(safe_scalar_rows(v,f"{prefix}[{n}]",limit-len(rows)))
+   if len(rows)>=limit: break
+ elif obj is None or isinstance(obj,(str,int,float,bool)):
+  rows.append((prefix,str(obj)[:200]))
+ return rows[:limit]
+rawdata=report.get("data",{})
+if isinstance(rawdata,dict) and rawdata:
+ lines += ["","## NodeQuality 原始测试指标摘录"]
+ for section,obj in rawdata.items():
+  if section in ("_meta","preview","html_path"): continue
+  rows=safe_scalar_rows(obj)
+  if rows:
+   lines.append(f"### {section}")
+   for key,value in rows: lines.append(f"- {key}: {value}")
 probe_before=sys.argv[6] if len(sys.argv)>6 else ""
 host_after_path=sys.argv[7] if len(sys.argv)>7 else ""
 probe_after=sys.argv[8] if len(sys.argv)>8 else ""
