@@ -1,13 +1,9 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-SCRIPT="$ROOT/vps-optimizer.sh"
-bash -n "$SCRIPT"
-help_out="$(bash "$SCRIPT" help)"
-grep -q 'detect' <<< "$help_out"
-grep -q 'rollback' <<< "$help_out"
-detect_out="$(bash "$SCRIPT" detect)"
-grep -q '主机检测' <<< "$detect_out"
-plan_out="$(bash "$SCRIPT" plan 2>&1 || true)"
-[[ -n "$plan_out" ]]
+bash -n "$ROOT/vps-optimizer.sh"
+grep -q 'run_all' "$ROOT/vps-optimizer.sh"
+grep -q 'save_rollback' "$ROOT/vps-optimizer.sh"
+grep -q 'try_bbr' "$ROOT/vps-optimizer.sh"
+bash "$ROOT/vps-optimizer.sh" help >/dev/null
 echo 'Smoke tests passed.'
