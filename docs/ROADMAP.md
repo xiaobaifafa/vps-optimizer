@@ -23,7 +23,7 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Add separately approved persistent sysctl config with ownership marker, backup, and rollback tests.
 - [x] Add initial report generation and CI test workflow.
 - [ ] Verify official NodeQuality prompts, output files, upload response and cleanup on clean Debian/Ubuntu VPS.
-- [ ] Confirm NodeQuality share page's supported structured-data endpoint, then implement and test metric extraction.
+- [x] Implement signed NodeQuality record API fetch and ZIP decoding with unit tests; live API compatibility still requires VPS verification.
 - [ ] Validate identity matching against real NodeQuality JSON (IP, CPU, memory, virtualization and test timestamp).
 - [x] Add bounded TCP connect and HTTPS timing; distinguish ICMP filtering from application reachability.
 - [ ] Add route tracing with bounded runtime and hop-level parsing.
