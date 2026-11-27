@@ -5,11 +5,15 @@ plan=json.load(open(sys.argv[1])); txn=sys.argv[2]
 if plan.get("schema_version")!=1: raise SystemExit("拒绝：不支持的优化计划版本")
 allow={"net.ipv4.tcp_congestion_control":{"bbr","cubic","reno"}}
 actions=plan.get("approved",[])
-if not isinstance(actions,list): raise SystemExit("拒绝：approved 必须是数组")
-before={}; persistent=[]
+if not isinstance(actions,list) or len(actions)>16: raise SystemExit("拒绝：approved 必须是最多 16 项的数组")
+before={}; persistent=[]; seen=set()
 for action in actions:
  if not isinstance(action,dict): raise SystemExit("拒绝：动作格式错误")
- key,value=action.get("key"),str(action.get("value",""))
+ if set(action)-{"key","value","persist"}: raise SystemExit("拒绝：动作包含未知字段")
+ key,value=action.get("key"),action.get("value")
+ if not isinstance(key,str) or not isinstance(value,str): raise SystemExit("拒绝：key/value 必须是字符串")
+ if key in seen: raise SystemExit("拒绝：同一参数不能在计划中重复出现："+key)
+ seen.add(key)
  persist=action.get("persist",False)
  if not isinstance(persist,bool): raise SystemExit("拒绝：persist 必须为布尔值")
  if key not in allow or value not in allow[key]: raise SystemExit("拒绝未列入白名单的参数或值："+str(key)+"="+value)
