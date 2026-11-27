@@ -30,20 +30,31 @@ nodequality_fetch_shared(){
   NQ_REPORT="$dest/report.html"
 }
 nodequality_run(){
-  local dest script
+  local dest script run_log rc share_url
   dest="$1"
   script="$dest/NodeQuality.sh"
+  run_log="$dest/nodequality-run.log"
   mkdir -p "$dest"
-  warn '自动模式将调用 NodeQuality 官方脚本。执行前先下载到本地，不使用 curl | bash。'
+  warn '自动模式将调用固定 commit 的 NodeQuality 官方脚本。'
   curl --fail --location --silent --show-error --max-time 30 https://raw.githubusercontent.com/LloydAsp/NodeQuality/a92fca6c0067df29ddd03fdc2fee6f3000f64545/NodeQuality.sh -o "$script" || { warn '下载 NodeQuality 失败'; return 1; }
-  # Basic integrity/safety gate: show the source and require explicit consent.
   printf '\n即将执行 NodeQuality 官方脚本（第三方代码），请先检查：%s\n确认执行请输入 RUN：' "$script"
   read -r approval
   [[ "$approval" == RUN ]] || { warn '用户取消 NodeQuality 执行'; return 1; }
   chmod 700 "$script"
-  (cd "$dest" && bash "$script") || { warn 'NodeQuality 执行失败或被中断'; return 1; }
-  # shellcheck disable=SC2034
-  NQ_REPORT="$dest"
+  set +e
+  (cd "$dest" && bash "$script") 2>&1 | tee "$run_log"
+  rc=${PIPESTATUS[0]}
+  set -e
+  # Upstream cleanup currently exits with status 1; determine whether it emitted a public report URL.
+  share_url="$(grep -Eo 'https://nodequality\.com/r/[A-Za-z0-9_-]+' "$run_log" | tail -n1 || true)"
+  if [[ -n "$share_url" ]]; then
+    nodequality_fetch_shared "$share_url" "$dest/shared-report"
+    return $?
+  fi
+  warn "NodeQuality 运行结束（退出码 $rc），但输出中未发现分享链接。日志已保存：$run_log"
+  # Preserve the run log as the import artifact; parser will label it as unstructured text.
+  NQ_REPORT="$run_log"
+  return 0
 }
 parse_report(){
   local file="$1"
