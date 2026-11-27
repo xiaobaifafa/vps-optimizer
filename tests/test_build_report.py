@@ -12,11 +12,11 @@ class ReportTests(unittest.TestCase):
    files=[]
    for name,obj in [("host",host),("after",after),("report",report),("diag",diag),("identity",identity)]:
     f=p/(name+".json"); f.write_text(json.dumps(obj)); files.append(f)
-   before=p/"before.json"; before.write_text(json.dumps({"tested_at":"before","method":"ICMP","results":[{"target":"1.1.1.1","rtt_avg_ms":100,"packet_loss_percent":0}]}))
-   after_probe=p/"after-probe.json"; after_probe.write_text(json.dumps({"tested_at":"after","results":[{"target":"1.1.1.1","rtt_avg_ms":90,"packet_loss_percent":0}]}))
+   before=p/"before.json"; before.write_text(json.dumps({"tested_at":"before","method":"ICMP","results":[{"target":"1.1.1.1","rtt_avg_ms":100,"packet_loss_percent":0}],"tcp_results":[{"target":"1.1.1.1","connect_avg_ms":20}],"https_results":[{"url":"https://example.com","total_ms":150,"tls_handshake_ms":50}]}))
+   after_probe=p/"after-probe.json"; after_probe.write_text(json.dumps({"tested_at":"after","results":[{"target":"1.1.1.1","rtt_avg_ms":90,"packet_loss_percent":0}],"tcp_results":[{"target":"1.1.1.1","connect_avg_ms":15}],"https_results":[{"url":"https://example.com","total_ms":120,"tls_handshake_ms":40}]}))
    out=p/"report.md"
    subprocess.run([sys.executable,str(ROOT/"tools/build_report.py"),str(files[0]),str(files[2]),str(files[3]),str(files[4]),str(out),str(before),str(files[1]),str(after_probe)],check=True)
    text=out.read_text()
    self.assertIn("cubic → bbr",text); self.assertIn("100 → 90 ms",text)
-   self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text)
+   self.assertIn("benchmark_score: 123",text); self.assertNotIn("DO_NOT_PRINT",text)\n   self.assertIn("20 → 15 ms",text); self.assertIn("150 → 120 ms",text)
 if __name__=="__main__": unittest.main()
