@@ -41,6 +41,7 @@ raise SystemExit(2)
   config=conf/"99-vps-optimizer.conf"
   self.assertIn("net.ipv4.tcp_congestion_control = bbr",config.read_text())
   self.assertEqual(self.state.read_text(),"bbr")
+  journal=json.loads((txn/"journal.json").read_text()); journal["status"]="applying"; (txn/"journal.json").write_text(json.dumps(journal))
   subprocess.run([sys.executable,str(ROOT/"tools/rollback.py"),str(txn)],env=self.env,check=True)
   self.assertFalse(config.exists()); self.assertEqual(self.state.read_text(),"cubic")
  def test_refuse_overwrite_unmanaged_sysctl_file(self):
