@@ -32,7 +32,7 @@ def parse_zip_archive(archive):
     if name.lower().endswith(".json"): data[Path(name).stem]=json.loads(raw)
     else: logs[Path(name).name]=raw.decode(errors="replace")
    except (json.JSONDecodeError,UnicodeDecodeError,RuntimeError,zipfile.BadZipFile,EOFError,zlib.error): pass
- meta=extract_log_metadata(logs); data["_meta"]=meta
+ meta=extract_log_metadata(logs); data["_meta"]=meta; data["_logs"]=logs
  return {"source":"nodequality","format":"zip-json" if len(data)>1 else "zip-logs","data":data,"warnings":(["压缩包中未找到可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
 def parse(path):
  p=Path(path)
@@ -50,7 +50,7 @@ def parse(path):
      with zipfile.ZipFile(f) as archive: nested=parse_zip_archive(archive)
      for key,value in nested.get("data",{}).items():
       if key!="_meta": data.setdefault(key,value)
-     zip_meta.update(nested.get("data",{}).get("_meta",{}))
+     zip_meta.update(nested.get("data",{}).get("_meta",{}))\n     logs.update(nested.get("data",{}).get("_logs",{}))
    except (OSError,json.JSONDecodeError,zipfile.BadZipFile): continue
   meta=extract_log_metadata(logs)
   for key,value in zip_meta.items():
@@ -59,7 +59,7 @@ def parse(path):
   if not meta.get("report_timestamp") and isinstance(record_meta,dict):
    created=record_meta.get("created_at") or record_meta.get("createdAt")
    if isinstance(created,str): meta["report_timestamp"]=created
-  data["_meta"]=meta
+  data["_meta"]=meta; data["_logs"]=logs
   return {"source":"nodequality","format":"directory-json" if len(data)>1 else "directory-logs","data":data,"warnings":(["未发现可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
  if zipfile.is_zipfile(p):
   with zipfile.ZipFile(p) as archive: return parse_zip_archive(archive)
