@@ -8,7 +8,12 @@ MAX_TOTAL=100*1024*1024
 def extract_log_metadata(texts):
  joined="\n".join(texts.values())
  url=re.search(r"https?://Report[.]Check[.]Place/net/[A-Za-z0-9_-]+[.]svg",joined,re.I)
- return {"network_quality_report_url":url.group(0) if url else None,"upload_failed":bool(re.search(r"Insert failed|HTTP[/ ]?5[0-9][0-9]",joined,re.I))}
+ stamp=re.search(r"报告时间：([0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2}) CST",joined)
+ report_time=None
+ if stamp:
+  try: report_time=datetime.datetime.strptime(stamp.group(1),"%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone(datetime.timedelta(hours=8))).astimezone(datetime.timezone.utc).isoformat()
+  except ValueError: pass
+ return {"network_quality_report_url":url.group(0) if url else None,"upload_failed":bool(re.search(r"Insert failed|HTTP[/ ]?5[0-9][0-9]",joined,re.I)),"report_timestamp":report_time}
 def parse(path):
  p=Path(path)
  if p.is_dir():
