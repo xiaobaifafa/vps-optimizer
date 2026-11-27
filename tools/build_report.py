@@ -48,6 +48,7 @@ cpu_sample=resources.get("cpu_sample_1s",{})
 if cpu_sample: lines.append(f"- CPU 1 秒采样：busy {cpu_sample.get('busy_percent')}%，iowait {cpu_sample.get('iowait_percent')}%，steal {cpu_sample.get('steal_percent')}%")
 for disk,metrics in resources.get("disk_sample_1s",{}).items():
  lines.append(f"- 磁盘 {disk} 1 秒采样：读 {metrics.get('read_ops_per_sec')} IOPS / {metrics.get('avg_read_latency_ms')} ms，写 {metrics.get('write_ops_per_sec')} IOPS / {metrics.get('avg_write_latency_ms')} ms")
+if resources.get("open_files_soft_limit") is not None: lines.append(f"- 文件描述符软限制：{resources.get('open_files_soft_limit')}")
 if resources.get("tcp_counters"):
  lines.append("- TCP 累计计数："+", ".join(f"{k}={v}" for k,v in resources["tcp_counters"].items()))
 if resources.get("tcp_extended_counters"):
