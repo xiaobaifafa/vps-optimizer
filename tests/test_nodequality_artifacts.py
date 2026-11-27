@@ -1,0 +1,24 @@
+import json,sys,tempfile,unittest,zipfile
+from pathlib import Path
+sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
+import report_parser
+class NodeQualityArtifactsTests(unittest.TestCase):
+ def test_directory_preserves_json_and_log_metadata(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d); (p/"hardware_quality.json").write_text('{"cpu":"Xeon"}')
+   (p/"net_quality.log").write_text("Report: https://Report.Check.Place/net/ABC123.svg\nInsert failed")
+   result=report_parser.parse(p)
+   self.assertEqual(result["format"],"directory-json")
+   self.assertEqual(result["data"]["hardware_quality"]["cpu"],"Xeon")
+   self.assertTrue(result["data"]["_meta"]["upload_failed"])
+   self.assertIn("ABC123.svg",result["data"]["_meta"]["network_quality_report_url"])
+ def test_zip_path_traversal_is_ignored(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)/"result.zip"
+   with zipfile.ZipFile(p,"w") as z:
+    z.writestr("../escape.json",'{"bad":true}')
+    z.writestr("ip_quality.json",'{"ok":true}')
+   result=report_parser.parse(p)
+   self.assertNotIn("escape",result["data"])
+   self.assertIn("ip_quality",result["data"])
+if __name__=="__main__": unittest.main()
