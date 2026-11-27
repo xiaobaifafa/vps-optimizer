@@ -10,7 +10,7 @@ class ProbeTests(unittest.TestCase):
  def test_fixed_targets(self):
   self.assertEqual(mod.TARGETS,["1.1.1.1","8.8.8.8","223.5.5.5"])
  def test_https_timing_fields(self):
-  fake=subprocess.CompletedProcess(["curl"],0,"0.010\\t0.030\\t0.080\\t0.120\\t0.150\\t204\\t104.16.123.96","")
+  fake=subprocess.CompletedProcess(["curl"],0,"0.010\t0.030\\t0.080\\t0.120\\t0.150\\t204\\t104.16.123.96","")
   with patch.object(mod.shutil,"which",return_value="/usr/bin/curl"),patch.object(mod.subprocess,"run",return_value=fake):
    result=mod.probe_https("https://example.com")
   self.assertEqual(result["status"],"ok"); self.assertEqual(result["http_status"],"204")
