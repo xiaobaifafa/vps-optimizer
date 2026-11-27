@@ -12,7 +12,7 @@ generate_report(){
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
   log '本机基线采集完成。'
-  printf '\n是否执行额外 ICMP 网络探测（3 个公共目标，每个 4 次，约 30-85 秒）？[YES/NO]：'
+  printf '\n是否执行额外网络探测（3 个公共目标 ICMP/TCP、2 个 HTTPS 目标及路由追踪，约 30-85 秒）？[YES/NO]：'
   read -r probe_answer
   if [[ "$probe_answer" == "YES" ]]; then
     python3 "$ROOT_DIR/tools/network_probe.py" --output "$RUN_DIR/network-probe.json" || warn 'ICMP 探测失败'
