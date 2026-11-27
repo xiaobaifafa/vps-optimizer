@@ -54,4 +54,4 @@ result={"status":status,"checks":checks,"freshness":freshness,"report_age_days":
 out=json.dumps(result,ensure_ascii=False,indent=2)
 if len(sys.argv)>3: open(sys.argv[3],"w").write(out)
 print(out)
-sys.exit(0 if status=="matched" else 1)
+sys.exit(0 if trusted else 1)
