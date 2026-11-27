@@ -33,7 +33,7 @@ def probe_https(url):
  except ValueError: return {"url":url,"status":"failed","error":"unparseable curl timing"}
 def probe_route(target="1.1.1.1",max_hops=12,wait=1):
  if shutil.which("tracepath"):
-  cmd=["tracepath","-n","-m",str(max_hops),"-w",str(wait),target]; method="tracepath"
+  cmd=["tracepath","-n","-m",str(max_hops),target]; method="tracepath"
  elif shutil.which("traceroute"):
   cmd=["traceroute","-n","-m",str(max_hops),"-q","1","-w",str(wait),target]; method="traceroute"
  else: return {"target":target,"status":"unavailable","reason":"tracepath/traceroute not installed"}
