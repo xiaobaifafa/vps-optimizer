@@ -34,6 +34,13 @@ class ResourceRuleTests(unittest.TestCase):
    ids={x["id"] for x in rec}
    self.assertIn("ssh-password-auth",ids); self.assertIn("ssh-root-login",ids)
    self.assertTrue(all(x.get("action") is None for x in rec))
+ def test_low_fd_limit_is_advisory(self):
+  with tempfile.TemporaryDirectory() as d:
+   h=Path(d)/"h.json"; o=Path(d)/"o.json"
+   h.write_text(json.dumps({"resources":{"open_files_soft_limit":256}}))
+   subprocess.run([sys.executable,str(ROOT/"tools/analyze_resources.py"),str(h),str(o)],check=True)
+   rec=json.loads(o.read_text())["recommendations"]
+   self.assertEqual(rec[0]["id"],"fd-limit-low"); self.assertIsNone(rec[0]["action"])
  def test_no_pressure_no_recommendation(self):
   with tempfile.TemporaryDirectory() as d:
    h=Path(d)/"h.json"; o=Path(d)/"o.json"
