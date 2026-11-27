@@ -3,7 +3,10 @@ set -Eeuo pipefail
 generate_report(){
   local host="$1" report="$2" diagnosis="$3" identity="$4" output="$5"
   if [[ -f "$RUN_DIR/network-probe.json" ]]; then
-    python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$RUN_DIR/network-probe.json"\n  else\n    python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output"\n  fi
+    python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output" "$RUN_DIR/network-probe.json"
+  else
+    python3 "$ROOT_DIR/tools/build_report.py" "$host" "$report" "$diagnosis" "$identity" "$output"
+  fi
 }
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
