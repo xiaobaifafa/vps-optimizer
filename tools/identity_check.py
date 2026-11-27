@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-import json,sys
+import json,sys,re
 h=json.load(open(sys.argv[1])); r=json.load(open(sys.argv[2]))
 flat={}
 def walk(x,p=""):
