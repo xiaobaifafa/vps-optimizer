@@ -7,4 +7,4 @@ for c in identity.get("checks",[]): lines.append(f"- 核验 {c['field']}：{'一
 lines += ["","## 诊断建议"]
 for x in diag.get("recommendations",[]): lines += [f"### {x['name']}",f"- 分类：{x['category']}",f"- 证据：{'；'.join(x.get('evidence',[]))}",f"- 建议：{x['recommendation']}",f"- 风险：{x['risk']}",f"- 决策：{x.get('decision')}"]
 lines += ["","## 验证边界","配置修改并通过即时读取验证，不等于性能已经改善。只有存在优化前后可比测试数据时，才报告性能改善。"]
-open(sys.argv[5],"w").write("\\n".join(lines)+"\\n")
+open(sys.argv[5],"w").write("\n".join(lines)+"\n")
