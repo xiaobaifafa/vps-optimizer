@@ -1,177 +1,200 @@
 #!/usr/bin/env bash
-# VPS Optimizer - adaptive, conservative Linux VPS network tuning
-# Supports Debian 11/12/13 and Ubuntu 20.04/22.04/24.04. Other systems: diagnostics only.
+# VPS Optimizer 2.0 - one-command detect -> snapshot -> optimize -> verify -> report
 set -Eeuo pipefail
 IFS=$'\n\t'
+VERSION='2.0.0'
+BASE='/var/lib/vps-optimizer'
+RUN_ID="$(date +%Y%m%d-%H%M%S)"
+RUN_DIR="$BASE/runs/$RUN_ID"
+CONF='/etc/sysctl.d/90-vps-optimizer.conf'
+LOG="$RUN_DIR/run.log"
+REBOOT_REQUIRED=0
+BBR_READY=0
+OS_ID=unknown
+OS_VERSION=unknown
+RAM_MB=0
+CPU_CORES=1
+NIC=''
+PROFILE=small
+QDISC=''
 
-VERSION="1.0.0"
-CONF="/etc/sysctl.d/90-vps-optimizer.conf"
-STATE_DIR="/var/lib/vps-optimizer"
-STATE_FILE="$STATE_DIR/runtime-before.env"
-CONF_BACKUP="$STATE_DIR/original-sysctl.conf"
-CONF_EXISTED="$STATE_DIR/conf-existed"
-MARKER="$STATE_DIR/applied"
-LOG_FILE="$STATE_DIR/last-run.log"
-
-log(){ printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "${LOG_FILE:-/dev/null}"; }
-warn(){ log "警告：$*" >&2; }
-die(){ log "错误：$*" >&2; exit 1; }
+log(){ printf '[%s] %s\n' "$(date '+%F %T')" "$*" | tee -a "$LOG"; }
+warn(){ log "WARNING: $*"; }
+die(){ log "ERROR: $*"; exit 1; }
 have(){ command -v "$1" >/dev/null 2>&1; }
+require_root(){ [[ $EUID -eq 0 ]] || die '请使用 root 执行：bash vps-optimizer.sh run'; }
 
-OS_ID="unknown"; OS_VERSION="unknown"; OS_PRETTY="unknown"
-VIRT="unknown"; CPU_CORES=1; RAM_MB=0; SWAP_MB=0; NIC="unknown"; NIC_SPEED="unknown"; MTU="unknown"
-PROFILE="unknown"; BBR_AVAILABLE=0; FQ_AVAILABLE=0; FQ_CODEL_AVAILABLE=0; SUPPORTED_OS=0
-
-read_system(){
-  if [[ -r /etc/os-release ]]; then
-    # shellcheck disable=SC1091
-    . /etc/os-release
-    OS_ID="${ID:-unknown}"; OS_VERSION="${VERSION_ID:-unknown}"; OS_PRETTY="${PRETTY_NAME:-unknown}"
-  fi
-  CPU_CORES="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"; [[ "$CPU_CORES" =~ ^[0-9]+$ ]] || CPU_CORES=1
-  RAM_MB="$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
-  SWAP_MB="$(awk '/SwapTotal:/ {print int($2/1024)}' /proc/meminfo 2>/dev/null || echo 0)"
-  if have systemd-detect-virt; then VIRT="$(systemd-detect-virt 2>/dev/null || echo none)"; fi
-  if have ip; then
-    NIC="$(ip -o route show default 2>/dev/null | awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev") {print $(i+1); exit}}')"
-    [[ -n "$NIC" ]] || NIC="$(ip -o link show 2>/dev/null | awk -F': ' '$2 !~ /^(lo|docker|br-|veth|virbr)/ {print $2; exit}')"
-    if [[ -n "$NIC" && -r "/sys/class/net/$NIC/mtu" ]]; then MTU="$(cat "/sys/class/net/$NIC/mtu")"; fi
-    if [[ -n "$NIC" && -r "/sys/class/net/$NIC/speed" ]]; then NIC_SPEED="$(cat "/sys/class/net/$NIC/speed" 2>/dev/null || echo unknown)"; fi
-  fi
-  case "$OS_ID:$OS_VERSION" in
-    debian:11|debian:12|debian:13|ubuntu:20.04|ubuntu:22.04|ubuntu:24.04) SUPPORTED_OS=1 ;;
-  esac
-  if [[ -r /proc/sys/net/ipv4/tcp_available_congestion_control ]] && grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control; then BBR_AVAILABLE=1; fi
-  if [[ -d /sys/module/sch_fq ]] || grep -q '^sch_fq ' /proc/modules 2>/dev/null || { have modinfo && modinfo -n sch_fq >/dev/null 2>&1; }; then FQ_AVAILABLE=1; fi
-  if [[ -d /sys/module/sch_fq_codel ]] || grep -q '^sch_fq_codel ' /proc/modules 2>/dev/null || { have modinfo && modinfo -n sch_fq_codel >/dev/null 2>&1; }; then FQ_CODEL_AVAILABLE=1; fi
-  if (( RAM_MB <= 1024 )); then PROFILE="small"; elif (( RAM_MB <= 4096 )); then PROFILE="medium"; else PROFILE="large"; fi
+system_info(){
+  . /etc/os-release
+  OS_ID="${ID:-unknown}"; OS_VERSION="${VERSION_ID:-unknown}"
+  CPU_CORES="$(getconf _NPROCESSORS_ONLN 2>/dev/null || echo 1)"
+  RAM_MB="$(awk '/MemTotal:/ {print int($2/1024)}' /proc/meminfo)"
+  if (( RAM_MB <= 1024 )); then PROFILE=small; elif (( RAM_MB <= 4096 )); then PROFILE=medium; else PROFILE=large; fi
+  NIC="$(ip -o route show default 2>/dev/null | awk 'NR==1 {for(i=1;i<=NF;i++) if($i=="dev"){print $(i+1);exit}}')"
+  [[ -n "$NIC" ]] || NIC="$(ip -o link show 2>/dev/null | awk -F': ' '$2 !~ /^(lo|docker|br-|veth|virbr)/ {gsub(/@.*/,"",$2);print $2;exit}')"
+  if [[ -d /sys/module/sch_fq ]] || { have modinfo && modinfo -n sch_fq >/dev/null 2>&1; }; then QDISC=fq
+  elif [[ -d /sys/module/sch_fq_codel ]] || { have modinfo && modinfo -n sch_fq_codel >/dev/null 2>&1; }; then QDISC=fq_codel
+  else QDISC=''; fi
 }
 
-print_report(){
-  read_system
-  echo "========== VPS Optimizer $VERSION：主机检测 =========="
-  printf '%-20s %s\n' '系统' "$OS_PRETTY" '虚拟化' "$VIRT" 'CPU核心' "$CPU_CORES" '内存' "${RAM_MB} MB" 'Swap' "${SWAP_MB} MB" '自动资源档位' "$PROFILE" '默认网卡' "$NIC" '网卡MTU' "$MTU" '网卡速率(Mbit/s)' "$NIC_SPEED"
-  printf '%-20s %s\n' 'BBR支持' "$([[ $BBR_AVAILABLE == 1 ]] && echo yes || echo no)" 'sch_fq支持' "$([[ $FQ_AVAILABLE == 1 ]] && echo yes || echo no)" 'fq_codel支持' "$([[ $FQ_CODEL_AVAILABLE == 1 ]] && echo yes || echo no)"
-  echo; echo '--- 当前网络参数 ---'
-  for key in net.ipv4.tcp_congestion_control net.core.default_qdisc net.ipv4.tcp_mtu_probing net.core.netdev_max_backlog net.core.somaxconn net.ipv4.tcp_max_syn_backlog net.ipv4.tcp_rmem net.ipv4.tcp_wmem net.ipv6.conf.all.disable_ipv6; do
-    printf '%-43s %s\n' "$key" "$(sysctl -n "$key" 2>/dev/null || echo unavailable)"
-  done
-  echo; echo '--- 内核与负载 ---'
-  printf '%-24s %s\n' '内核版本' "$(uname -r)" '系统负载' "$(awk '{print $1, $2, $3}' /proc/loadavg 2>/dev/null || echo unavailable)" 'CPU steal(%)' "$(awk '/^cpu / {total=$2+$3+$4+$5+$6+$7+$8+$9; if (total>0) printf "%.2f", $9*100/total}' /proc/stat 2>/dev/null || echo unavailable)"
-  if [[ -r /proc/net/softnet_stat ]]; then
-    IFS=' ' read -r processed dropped squeezed _ < <(awk 'NR==1 {print $1, $2, $3}' /proc/net/softnet_stat)
-    printf 'softnet 本 CPU：processed=%s dropped=%s time_squeeze=%s\n' "${processed:-?}" "${dropped:-?}" "${squeezed:-?}"
-  fi
-  if [[ -n "$NIC" && -d "/sys/class/net/$NIC/statistics" ]]; then
-    for metric in rx_errors tx_errors rx_dropped tx_dropped; do printf '网卡 %-12s %s\n' "$metric" "$(cat "/sys/class/net/$NIC/statistics/$metric" 2>/dev/null || echo unavailable)"; done
-  fi
-  if have ss; then ss -s 2>/dev/null || true; fi
-  if have systemctl; then
-    for svc in xboard xray sing-box hysteria-server; do
-      state="$(systemctl is-active "$svc" 2>/dev/null || true)"; [[ -n "$state" ]] && printf '%-22s %s\n' "$svc" "$state"
-    done
-  fi
-  echo; echo '--- 适用性 ---'
-  if (( SUPPORTED_OS )); then echo '系统在支持列表内，可执行自动优化。'; else echo '当前系统不在自动修改支持列表内：仅提供检测，不会写入配置。'; fi
-  (( BBR_AVAILABLE )) || echo '当前内核未提供 BBR；将保留现有拥塞控制算法。'
-  echo '注意：软件参数无法修复运营商上游丢包、跨境路由绕行或物理链路拥塞。'
-}
-
-choose_qdisc(){
-  if (( FQ_AVAILABLE )); then echo fq
-  elif (( FQ_CODEL_AVAILABLE )); then echo fq_codel
-  else echo ""; fi
-}
-
-build_plan(){
-  read_system
-  (( SUPPORTED_OS )) || die "不支持自动修改 $OS_PRETTY；检测报告可正常使用。"
-  local qdisc; qdisc="$(choose_qdisc)"
-  PLAN=()
-  if (( BBR_AVAILABLE )); then PLAN+=("net.ipv4.tcp_congestion_control=bbr"); fi
-  if [[ -n "$qdisc" ]]; then PLAN+=("net.core.default_qdisc=$qdisc"); fi
-  if [[ "$PROFILE" == small ]]; then
-    PLAN+=("net.core.rmem_max=4194304" "net.core.wmem_max=4194304" "net.ipv4.tcp_rmem=4096 87380 4194304" "net.ipv4.tcp_wmem=4096 65536 4194304" "net.core.netdev_max_backlog=2048" "net.core.somaxconn=1024" "net.ipv4.tcp_max_syn_backlog=1024")
-  elif [[ "$PROFILE" == medium ]]; then
-    PLAN+=("net.core.rmem_max=8388608" "net.core.wmem_max=8388608" "net.ipv4.tcp_rmem=4096 87380 8388608" "net.ipv4.tcp_wmem=4096 65536 8388608" "net.core.netdev_max_backlog=4096" "net.core.somaxconn=2048" "net.ipv4.tcp_max_syn_backlog=2048")
-  else
-    PLAN+=("net.core.rmem_max=16777216" "net.core.wmem_max=16777216" "net.ipv4.tcp_rmem=4096 87380 16777216" "net.ipv4.tcp_wmem=4096 65536 16777216" "net.core.netdev_max_backlog=8192" "net.core.somaxconn=4096" "net.ipv4.tcp_max_syn_backlog=4096")
-  fi
-}
-
-show_plan(){
-  build_plan
-  echo "========== 自动优化方案 =========="
-  echo "资源档位：$PROFILE（CPU ${CPU_CORES}核 / RAM ${RAM_MB}MB）"
-  echo "策略：仅调整可识别且受支持的 TCP / 队列参数；不改 MTU、路由、防火墙、SSH、服务配置。"
-  if (( BBR_AVAILABLE )); then echo '拥塞控制：BBR（内核已明确支持）'; else echo '拥塞控制：保持当前算法（内核不支持 BBR）'; fi
-  local p; for p in "${PLAN[@]}"; do printf '  %s\n' "$p"; done
-  echo 'IPv6：保持现状，不擅自关闭。'
-}
-
-snapshot(){
-  mkdir -p "$STATE_DIR"; chmod 700 "$STATE_DIR"
-  if [[ -f "$MARKER" ]]; then warn '检测到已有优化备份；为避免覆盖首次快照，将沿用原始回滚点。'; return; fi
-  : > "$STATE_FILE"
-  local p key
-  for p in "${PLAN[@]}"; do key="${p%%=*}"; printf '%s=%s\n' "$key" "$(sysctl -n "$key" 2>/dev/null || true)" >> "$STATE_FILE"; done
-  if [[ -e "$CONF" ]]; then cp -a "$CONF" "$CONF_BACKUP"; touch "$CONF_EXISTED"; fi
-}
-
-apply(){
-  [[ $EUID -eq 0 ]] || die '请使用 root 执行。'
-  build_plan
-  echo '即将应用以下配置：'; show_plan
-  echo; read -r -p '确认应用？输入 YES 继续：' answer
-  [[ "$answer" == YES ]] || { echo '已取消，未修改。'; exit 0; }
-  snapshot
+capture(){
+  local out="$1"
   {
-    echo '# Managed by VPS Optimizer. Local changes may be overwritten.'
-    echo "# Generated: $(date -Is) | Version: $VERSION | Profile: $PROFILE"
+    echo "===== timestamp ====="; date -Is
+    echo "===== os-release ====="; cat /etc/os-release 2>/dev/null || true
+    echo "===== kernel ====="; uname -a; cat /proc/cmdline 2>/dev/null || true
+    echo "===== virtualization ====="; systemd-detect-virt 2>&1 || true
+    echo "===== cpu ====="; lscpu 2>&1 || cat /proc/cpuinfo
+    echo "===== memory ====="; free -h 2>&1 || true; cat /proc/meminfo
+    echo "===== disk ====="; df -hT 2>&1 || true; lsblk -o NAME,TYPE,SIZE,FSTYPE,MOUNTPOINTS 2>&1 || true
+    echo "===== interfaces ====="; ip -details addr 2>&1 || true; ip -s link 2>&1 || true
+    echo "===== routes ====="; ip route show table all 2>&1 || true; ip -6 route show table all 2>&1 || true
+    echo "===== dns ====="; cat /etc/resolv.conf 2>/dev/null || true
+    echo "===== tcp sysctl ====="; sysctl -a 2>/dev/null | grep -E '^(net\.(core|ipv4|ipv6)\.|vm\.)' || true
+    echo "===== congestion controls ====="; cat /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null || true
+    echo "===== kernel config bbr ====="; grep -E 'CONFIG_TCP_CONG_BBR|CONFIG_MODULES' "/boot/config-$(uname -r)" 2>/dev/null || true
+    echo "===== module info ====="; modinfo tcp_bbr 2>&1 || true
+    echo "===== softnet ====="; cat /proc/net/softnet_stat 2>/dev/null || true
+    echo "===== netstat counters ====="; nstat -az 2>&1 || true
+    echo "===== sockets summary ====="; ss -s 2>&1 || true
+    echo "===== listening sockets ====="; ss -lntup 2>&1 || true
+    echo "===== processes ====="; ps auxww 2>&1 || true
+    echo "===== services ====="; systemctl --no-pager --type=service --state=running 2>&1 || true
+    echo "===== load ====="; uptime 2>&1 || true; cat /proc/loadavg 2>/dev/null || true
+    echo "===== cpu stat ====="; cat /proc/stat 2>/dev/null || true
+    echo "===== limits ====="; ulimit -a 2>&1 || true; cat /proc/sys/fs/file-nr 2>/dev/null || true
+    echo "===== kernel packages ====="; dpkg-query -W 'linux-image*' 'linux-modules*' 2>/dev/null || true
+  } > "$out"
+}
+
+save_rollback(){
+  mkdir -p "$BASE/backup"; chmod 700 "$BASE" "$BASE/backup"
+  if [[ ! -f "$BASE/backup/original-sysctl.conf.existed" && ! -f "$BASE/backup/original-sysctl.conf.absent" ]]; then
+    if [[ -e "$CONF" ]]; then cp -a "$CONF" "$BASE/backup/original-sysctl.conf"; touch "$BASE/backup/original-sysctl.conf.existed"; else touch "$BASE/backup/original-sysctl.conf.absent"; fi
+  fi
+  local keys=(net.ipv4.tcp_congestion_control net.core.default_qdisc net.core.rmem_max net.core.wmem_max net.ipv4.tcp_rmem net.ipv4.tcp_wmem net.core.netdev_max_backlog net.core.somaxconn net.ipv4.tcp_max_syn_backlog)
+  if [[ ! -f "$BASE/backup/sysctl-before.tsv" ]]; then
+    : > "$BASE/backup/sysctl-before.tsv"
+    local k v; for k in "${keys[@]}"; do v="$(sysctl -n "$k" 2>/dev/null || true)"; printf '%s\t%s\n' "$k" "$v" >> "$BASE/backup/sysctl-before.tsv"; done
+  fi
+}
+
+try_bbr(){
+  log '检查 BBR 内核支持...'
+  if grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null; then BBR_READY=1; log 'BBR 已在可用算法列表中。'; return; fi
+  if have modprobe && modprobe tcp_bbr 2>>"$LOG"; then
+    if grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null; then BBR_READY=1; log '已加载当前内核自带的 tcp_bbr 模块。'; return; fi
+  fi
+  if have modinfo && modinfo tcp_bbr >/dev/null 2>&1; then
+    warn '找到 tcp_bbr 模块但加载失败；保留现状，不强制替换内核。'; return
+  fi
+  log '当前运行内核未提供可加载的 tcp_bbr 模块。'
+  if [[ "$OS_ID" == debian ]] && have apt-get; then
+    log 'Debian：通过官方 APT 源安装发行版标准内核元包 linux-image-amd64（不会自动重启）。'
+    export DEBIAN_FRONTEND=noninteractive
+    apt-get update 2>&1 | tee -a "$LOG"
+    apt-get install -y linux-image-amd64 2>&1 | tee -a "$LOG"
+    REBOOT_REQUIRED=1
+    log '标准内核已安装/更新；新内核通常需重启后才能加载 BBR。当前运行内核不会被热替换。'
+  else
+    warn '未自动替换当前内核：此系统的安全内核包策略需要单独适配。BBR 保持未启用。'
+  fi
+}
+
+make_plan(){
+  PLAN=()
+  (( BBR_READY )) && PLAN+=("net.ipv4.tcp_congestion_control=bbr")
+  [[ -n "$QDISC" ]] && PLAN+=("net.core.default_qdisc=$QDISC")
+  case "$PROFILE" in
+    small)
+      PLAN+=("net.core.rmem_max=4194304" "net.core.wmem_max=4194304" "net.ipv4.tcp_rmem=4096 87380 4194304" "net.ipv4.tcp_wmem=4096 65536 4194304" "net.core.netdev_max_backlog=2048" "net.core.somaxconn=1024" "net.ipv4.tcp_max_syn_backlog=1024") ;;
+    medium)
+      PLAN+=("net.core.rmem_max=8388608" "net.core.wmem_max=8388608" "net.ipv4.tcp_rmem=4096 87380 8388608" "net.ipv4.tcp_wmem=4096 65536 8388608" "net.core.netdev_max_backlog=4096" "net.core.somaxconn=2048" "net.ipv4.tcp_max_syn_backlog=2048") ;;
+    large)
+      PLAN+=("net.core.rmem_max=16777216" "net.core.wmem_max=16777216" "net.ipv4.tcp_rmem=4096 87380 16777216" "net.ipv4.tcp_wmem=4096 65536 16777216" "net.core.netdev_max_backlog=8192" "net.core.somaxconn=4096" "net.ipv4.tcp_max_syn_backlog=4096") ;;
+  esac
+}
+
+apply_plan(){
+  make_plan
+  {
+    echo '# Managed by VPS Optimizer; review before manual edits.'
+    echo "# Version=$VERSION Profile=$PROFILE Generated=$(date -Is)"
     local p; for p in "${PLAN[@]}"; do printf '%s = %s\n' "${p%%=*}" "${p#*=}"; done
   } > "$CONF"
-  if ! sysctl -p "$CONF"; then
-    warn '配置应用失败，正在回滚。'; rollback_internal; die '应用失败，已尝试恢复。'
-  fi
-  touch "$MARKER"
-  log '优化参数已应用；未重启系统，未触碰防火墙、SSH、MTU、IPv6开关或代理服务。'
-  echo "备份：$STATE_DIR"; echo '查看状态：sudo bash vps-optimizer.sh status'; echo '回滚：sudo bash vps-optimizer.sh rollback'
+  sysctl -p "$CONF" 2>&1 | tee -a "$LOG"
+  log '已写入并加载 sysctl 优化配置。'
 }
 
-rollback_internal(){
-  [[ -f "$STATE_FILE" ]] || return 1
-  if [[ -f "$CONF_EXISTED" && -f "$CONF_BACKUP" ]]; then cp -a "$CONF_BACKUP" "$CONF"; else rm -f "$CONF"; fi
-  while IFS='=' read -r key value; do [[ -n "$key" ]] && sysctl -w "$key=$value" >/dev/null 2>&1 || true; done < "$STATE_FILE"
-  rm -f "$MARKER"
+verify(){
+  local out="$RUN_DIR/after.txt"
+  capture "$out"
+  {
+    echo "VPS Optimizer $VERSION"
+    echo "Run ID: $RUN_ID"
+    echo "OS: $OS_ID $OS_VERSION"
+    echo "Kernel: $(uname -r)"
+    echo "CPU: $CPU_CORES cores; RAM: $RAM_MB MiB; profile: $PROFILE"
+    echo "NIC: ${NIC:-unknown}; qdisc candidate: ${QDISC:-none}"
+    echo "BBR active: $(grep -qw bbr /proc/sys/net/ipv4/tcp_available_congestion_control 2>/dev/null && echo yes || echo no)"
+    echo "TCP congestion: $(sysctl -n net.ipv4.tcp_congestion_control 2>/dev/null || echo unknown)"
+    echo "Default qdisc: $(sysctl -n net.core.default_qdisc 2>/dev/null || echo unknown)"
+    echo "Reboot required for newly installed kernel: $REBOOT_REQUIRED"
+    echo "Baseline: $RUN_DIR/before.txt"
+    echo "After: $RUN_DIR/after.txt"
+    echo "Log: $LOG"
+    echo
+    echo '===== Before/after selected sysctl ====='
+    for k in net.ipv4.tcp_congestion_control net.core.default_qdisc net.core.rmem_max net.core.wmem_max net.core.netdev_max_backlog net.core.somaxconn net.ipv4.tcp_max_syn_backlog; do
+      printf '%-40s before=%-20s after=%s\n' "$k" "$(awk -F '\t' -v k="$k" '$1==k{print $2}' "$BASE/backup/sysctl-before.tsv" 2>/dev/null || true)" "$(sysctl -n "$k" 2>/dev/null || echo unavailable)"
+    done
+  } | tee "$RUN_DIR/summary.txt"
 }
+
+run_all(){
+  require_root
+  mkdir -p "$RUN_DIR"; chmod 700 "$BASE" "$BASE/runs" "$RUN_DIR"
+  touch "$LOG"
+  system_info
+  log "VPS Optimizer $VERSION started; OS=$OS_ID $OS_VERSION kernel=$(uname -r) CPU=$CPU_CORES RAM=${RAM_MB}MiB profile=$PROFILE"
+  log '第 1/6 步：采集优化前完整基线并保存。'
+  capture "$RUN_DIR/before.txt"
+  save_rollback
+  log '第 2/6 步：检查/补齐 BBR。'
+  try_bbr
+  log '第 3/6 步：生成资源自适应方案。'
+  make_plan
+  printf '检测结果：%s / %s核 / %sMiB / 档位=%s / BBR=%s / qdisc=%s\n' "$OS_ID $OS_VERSION" "$CPU_CORES" "$RAM_MB" "$PROFILE" "$BBR_READY" "${QDISC:-none}" | tee -a "$LOG"
+  log '第 4/6 步：应用优化参数。'
+  apply_plan
+  log '第 5/6 步：复测并保存优化后完整状态。'
+  verify
+  log '第 6/6 步：生成报告。'
+  echo
+  echo "完成。所有数据保存在：$RUN_DIR"
+  echo "报告：$RUN_DIR/summary.txt"
+  echo "完整基线：$RUN_DIR/before.txt"
+  echo "优化后数据：$RUN_DIR/after.txt"
+  echo "运行日志：$LOG"
+  echo "回滚命令：bash vps-optimizer.sh rollback"
+  if (( REBOOT_REQUIRED )); then warn '已安装发行版标准内核，但需要维护窗口手动重启后，BBR 才可能可用。未自动重启。'; fi
+  if (( ! BBR_READY )); then warn '当前运行内核仍未启用 BBR；请在确认新内核可正常启动后安排重启，再运行本工具复测。'; fi
+}
+
 rollback(){
-  [[ $EUID -eq 0 ]] || die '请使用 root 执行。'
-  [[ -f "$MARKER" ]] || die '没有找到本工具的优化记录，无法回滚。'
-  rollback_internal || die '回滚失败。'
-  log '已恢复首次运行前记录的 sysctl 值和配置文件。'
-  echo '注意：其他 sysctl 配置文件可能在下次启动或执行 sysctl --system 时覆盖这些值。'
+  require_root
+  local state="$BASE/backup/sysctl-before.tsv"
+  [[ -f "$state" ]] || die '没有回滚快照。'
+  if [[ -f "$BASE/backup/original-sysctl.conf.existed" ]]; then cp -a "$BASE/backup/original-sysctl.conf" "$CONF"
+  else rm -f "$CONF"; fi
+  while IFS=$'\t' read -r key value; do [[ -n "$key" && -n "$value" ]] && sysctl -w "$key=$value" >/dev/null || true; done < "$state"
+  log 'sysctl 参数和本工具配置文件已回滚。其他配置文件仍可能在下次 sysctl --system 时覆盖相同参数。'
 }
 
-usage(){ cat <<USAGE
-VPS Optimizer $VERSION
-用法：sudo bash vps-optimizer.sh <命令>
-
-  detect    检测系统、硬件、网卡和当前网络参数（只读）
-  plan      根据检测结果生成优化方案（只读）
-  apply     交互确认后应用自适应优化
-  status    显示当前参数和系统状态
-  rollback  回滚本工具首次应用前保存的参数
-  help      显示帮助
-
-默认不关闭 IPv6，不修改防火墙/SSH/MTU/路由，不安装内核，不重启服务器。
-USAGE
-}
-
-case "${1:-help}" in
-  detect|status) print_report ;;
-  plan) show_plan ;;
-  apply) apply ;;
+case "${1:-run}" in
+  run|start) run_all ;;
+  detect) require_root; mkdir -p "$RUN_DIR"; touch "$LOG"; capture "$RUN_DIR/detect.txt"; echo "检测结果：$RUN_DIR/detect.txt" ;;
   rollback) rollback ;;
-  help|-h|--help) usage ;;
-  *) usage; exit 2 ;;
+  help|-h|--help) echo '用法：sudo bash vps-optimizer.sh [run|detect|rollback]；默认 run：检测→保存基线→处理BBR→优化→复测→报告。' ;;
+  *) echo '未知命令。使用 help 查看用法。' >&2; exit 2 ;;
 esac
