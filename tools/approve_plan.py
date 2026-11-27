@@ -4,7 +4,7 @@ import json,sys
 d=json.load(open(sys.argv[1])); approved=[]; decisions=[]
 ALLOWED={"net.ipv4.tcp_congestion_control":{"bbr","cubic","reno"}}
 for item in d.get("recommendations",[]):
- print("\\n["+item["category"]+"] "+item["name"])
+ print("\n["+item["category"]+"] "+item["name"])
  print("证据："+("; ".join(item.get("evidence",[])) or "无"))
  print("建议："+item["recommendation"])
  print("风险："+item["risk"])
