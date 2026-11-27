@@ -13,8 +13,9 @@ nodequality_choose_report(){
     3)
       printf '请输入本地报告文件路径：'; read -r NQ_FILE
       [[ -f "$NQ_FILE" ]] || { warn '文件不存在'; return 1; }
-      cp -- "$NQ_FILE" "$RUN_DIR/nodequality-import"
-      NQ_REPORT="$RUN_DIR/nodequality-import"
+      local imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
+      cp -- "$NQ_FILE" "$imported"
+      NQ_REPORT="$imported"
       ;;
     *) warn '无效选择'; return 1 ;;
   esac
