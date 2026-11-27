@@ -28,6 +28,23 @@ raise SystemExit(2)
   subprocess.run([sys.executable,str(ROOT/"tools/rollback.py"),str(txn)],env=self.env,check=True)
   self.assertEqual(self.state.read_text(),"cubic")
   self.assertEqual(json.loads((txn/"journal.json").read_text())["status"],"rolled_back")
+ def test_persistent_apply_and_rollback(self):
+  plan=self.d/"plan.json"; txn=self.d/"txn-persist"; conf=self.d/"sysctl.d"; conf.mkdir()
+  self.env["VPS_OPTIMIZER_SYSCTL_DIR"]=str(conf)
+  plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":True}]}))
+  subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,check=True)
+  config=conf/"99-vps-optimizer.conf"
+  self.assertIn("net.ipv4.tcp_congestion_control = bbr",config.read_text())
+  self.assertEqual(self.state.read_text(),"bbr")
+  subprocess.run([sys.executable,str(ROOT/"tools/rollback.py"),str(txn)],env=self.env,check=True)
+  self.assertFalse(config.exists()); self.assertEqual(self.state.read_text(),"cubic")
+ def test_refuse_overwrite_unmanaged_sysctl_file(self):
+  plan=self.d/"plan.json"; txn=self.d/"txn-unmanaged"; conf=self.d/"sysctl-other"; conf.mkdir()
+  self.env["VPS_OPTIMIZER_SYSCTL_DIR"]=str(conf)
+  config=conf/"99-vps-optimizer.conf"; config.write_text("# admin config\\n")
+  plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":True}]}))
+  p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
+  self.assertNotEqual(p.returncode,0); self.assertEqual(config.read_text(),"# admin config\\n"); self.assertEqual(self.state.read_text(),"cubic")
  def test_reject_unknown_key_before_write(self):
   plan=self.d/"plan.json"; txn=self.d/"txn"
   plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.ip_forward","value":"1"}]}))
