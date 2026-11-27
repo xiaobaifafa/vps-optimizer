@@ -29,7 +29,7 @@ def probe_https(url):
  if len(values)!=7: return {"url":url,"status":"failed","error":p.stderr[-300:]}
  try:
   dns,connect,tls,ttfb,total=map(float,values[:5])
-  return {"url":url,"status":"ok" if p.returncode==0 else "failed","dns_ms":round(dns*1000,2),"tcp_connect_ms":round(connect*1000,2),"tls_handshake_ms":round(max(0,tls-connect)*1000,2),"time_to_first_byte_ms":round(ttfb*1000,2),"total_ms":round(total*1000,2),"http_status":values[5],"remote_ip":values[6],"error":p.stderr[-300:]}
+  return {"url":url,"status":("ok" if p.returncode==0 and 200<=int(values[5])<400 else ("http_error" if p.returncode==0 else "failed")),"dns_ms":round(dns*1000,2),"tcp_connect_ms":round(connect*1000,2),"tls_handshake_ms":round(max(0,tls-connect)*1000,2),"time_to_first_byte_ms":round(ttfb*1000,2),"total_ms":round(total*1000,2),"http_status":values[5],"remote_ip":values[6],"error":p.stderr[-300:]}
  except ValueError: return {"url":url,"status":"failed","error":"unparseable curl timing"}
 def main():
  a=argparse.ArgumentParser(); a.add_argument("--count",type=int,default=4); a.add_argument("--timeout",type=int,default=2); a.add_argument("--output",required=True); x=a.parse_args()
