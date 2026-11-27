@@ -27,6 +27,8 @@ def parse_zip_archive(archive):
    try:
     with archive.open(info) as stream: raw=stream.read(MAX_MEMBER+1)
     if len(raw)>MAX_MEMBER: continue
+    actual_total+=len(raw)
+    if actual_total>MAX_TOTAL: return {"source":"nodequality","format":"zip","data":{},"warnings":["实际解压数据超过安全限制"]}
     if name.lower().endswith(".json"): data[Path(name).stem]=json.loads(raw)
     else: logs[Path(name).name]=raw.decode(errors="replace")
    except (json.JSONDecodeError,UnicodeDecodeError,RuntimeError,zipfile.BadZipFile): pass
