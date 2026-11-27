@@ -1,75 +1,53 @@
 # VPS Optimizer
 
-**面向 Linux VPS 的检测驱动型网络参数优化工具**。它不是简单地无条件开启 BBR，而是先识别系统版本、虚拟化类型、CPU、内存、Swap、默认网卡、MTU、队列算法和当前 TCP 参数，再根据可用内核能力与内存档位生成方案。
+一条命令完成 VPS 的基线采集、配置备份、内核 BBR 能力检查、资源自适应参数优化、优化后复测和报告输出。
 
-> 当前版本 1.0.0。自动修改支持 Debian 11/12/13、Ubuntu 20.04/22.04/24.04。其他发行版可运行检测，但不会自动写入系统配置。
+## 一键运行
 
-## 功能
+```bash
+bash <(curl -fsSL https://raw.githubusercontent.com/xiaobaifafa/vps-optimizer/main/vps-optimizer.sh)
+```
 
-- **主机画像**：识别发行版/版本、虚拟化类型、CPU 核数、RAM、Swap、默认网卡、MTU 和可读取的网卡速率。
-- **内核能力探测**：只在当前内核明确提供 BBR 时启用 BBR；队列算法优先选择可用的 `fq`，否则选择 `fq_codel`，都不可用则不强制修改。
-- **资源自适应**：按 RAM 自动选择 small（≤1 GiB）、medium（1–4 GiB）、large（>4 GiB）档位，设置不同的 TCP 缓冲区上限和连接队列值。
-- **链路诊断线索**：读取内核版本、系统负载、CPU steal、softnet 丢包/挤压计数，以及网卡收发错误和丢包计数。
-- **避免盲调 MTU**：不自动修改 MTU 或 TCP MTU probing；这类参数应在确认路径 MTU 问题后单独处理。
-- **安全快照与回滚**：首次应用前保存将要修改的 sysctl 运行值及原配置文件；重复运行不会覆盖首次回滚点。
-- **只读检测/方案预览**：`detect` 和 `plan` 不修改系统。
-
-## 快速开始
+默认执行 `run` 流程，需要 root 权限。也可以先下载再运行：
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/xiaobaifafa/vps-optimizer/main/vps-optimizer.sh -o vps-optimizer.sh
 chmod +x vps-optimizer.sh
+sudo bash vps-optimizer.sh run
+```
 
-# 先检测，不做任何修改
-sudo bash vps-optimizer.sh detect
+## 自动流程
 
-# 预览将要应用的方案
-sudo bash vps-optimizer.sh plan
+1. 检测发行版、内核、CPU、内存、磁盘、虚拟化、网卡、路由、TCP 参数、socket、进程、服务、softnet、网络计数器等。
+2. 把完整优化前基线保存到 `/var/lib/vps-optimizer/runs/<时间戳>/before.txt`。
+3. 在 `/var/lib/vps-optimizer/backup/` 保存首次修改前 sysctl 参数和原配置文件。
+4. 尝试加载当前内核的 `tcp_bbr` 模块。
+5. 如果 Debian 当前内核没有 BBR 模块，使用 Debian 官方 APT 源安装 `linux-image-amd64` 元包。**不会自动重启**；新内核需要维护窗口手动重启后才会生效。
+6. 按 RAM 档位生成保守参数，应用后再次采集完整状态。
+7. 生成 `summary.txt`、`before.txt`、`after.txt` 和 `run.log`。
 
-# 应用（必须输入 YES 确认）
-sudo bash vps-optimizer.sh apply
+## 报告位置
 
-# 查看状态 / 回滚
-sudo bash vps-optimizer.sh status
+`/var/lib/vps-optimizer/runs/<时间戳>/`
+
+把该目录中的 `summary.txt` 和 `before.txt`、`after.txt` 发给维护人员即可进一步分析。
+
+## 回滚
+
+```bash
 sudo bash vps-optimizer.sh rollback
 ```
 
-## 设计原则
+回滚恢复本工具首次运行前保存的 sysctl 值和 `/etc/sysctl.d/90-vps-optimizer.conf`。如果其他 sysctl 配置文件定义了相同参数，后续 `sysctl --system` 仍可能覆盖；内核包安装不会由此命令卸载。
 
-1. **先检测，再决策**：不假设所有 VPS 都有相同内核、网卡、内存和队列模块。
-2. **能力优先于激进参数**：内核未报告 BBR 就保留现有拥塞控制算法；没有可用 qdisc 就不强行切换。
-3. **保守修改**：不修改防火墙、SSH、路由、MTU、DNS、代理/XBoard 服务，不安装/替换内核，不自动重启。
-4. **IPv6 默认保持原样**：双栈环境是否关闭 IPv6 应由管理员按实际业务决定，不作为所谓“提速开关”。
-5. **诚实说明边界**：sysctl 优化不能修复上游链路丢包、运营商拥塞、跨境路由绕行或机房出口限速，也不能凭空降低物理 RTT。
+## 安全边界
 
-## 目录
+- 不会自动重启 VPS。
+- 不会修改 SSH、防火墙、路由、MTU、DNS、IPv6 开关或代理服务配置。
+- Debian BBR 缺失时，通过发行版官方 APT 元包安装标准内核，不下载第三方内核模块。
+- 当前版本对 Ubuntu 和非 Debian 系统不会自动替换内核；会继续检测并应用已确认安全的系统参数。
+- 不会声称仅凭本机计数器就能判断公网线路质量。真实 RTT、路由丢包和晚高峰质量需要指定测试目标并进行多时段测试。
 
-```text
-.
-├── vps-optimizer.sh
-├── README.md
-├── LICENSE
-├── tests/smoke.sh
-├── .gitignore
-└── .github/workflows/shellcheck.yml
-```
+## 当前版本边界
 
-## 本地检查
-
-```bash
-bash -n vps-optimizer.sh
-bash tests/smoke.sh
-shellcheck -x vps-optimizer.sh
-```
-
-## 重要说明
-
-- 建议先在测试 VPS 运行 `detect`、`plan`，确认方案后再 `apply`。
-- 应用需要 root 权限。运行时配置写入 `/etc/sysctl.d/90-vps-optimizer.conf`，回滚数据保存在 `/var/lib/vps-optimizer/`。
-- 回滚恢复本工具保存的值；如果其他 sysctl 文件也定义同一参数，之后执行 `sysctl --system` 或重启时，仍可能被其他文件覆盖。
-- RAM 档位是保守启发式，不代表对某个服务负载的完整容量规划。当前版本会展示 CPU steal、softnet 和网卡计数，但尚未用这些计数自动判定瓶颈或修改 IRQ/RPS/XPS。
-- 目前不自动跑公网测速、不更改网卡 offload/IRQ/RPS/XPS、拥塞控制模块或防火墙规则，避免在远程生产节点上造成断连或不可逆副作用。
-
-## 许可证
-
-MIT，详见 [LICENSE](LICENSE)。
+这是自动化基线采集与保守参数优化的第一阶段。完整报告会采集路由和网络计数器，但还未自动执行多目标 MTR、TCP 握手延迟、吞吐和持续丢包测试；这些应在后续版本加入，且应允许用户指定测试目标，避免依赖单一公共测速地址。
