@@ -5,7 +5,7 @@ TARGETS=["1.1.1.1","8.8.8.8","223.5.5.5"]
 HTTPS_TARGETS=["https://www.cloudflare.com/cdn-cgi/trace","https://www.google.com/generate_204"]
 def probe_icmp(target,count,timeout):
  if not shutil.which("ping"): return {"target":target,"status":"unavailable","reason":"ping command not installed"}
- try: p=subprocess.run(["ping","-n","-c",str(count),"-W",str(timeout),target],text=True,capture_output=True,timeout=count*(timeout+1)+3)
+ try: p=subprocess.run(["ping","-n","-c",str(count),"-W",str(timeout),target],text=True,capture_output=True,timeout=count*timeout+3)
  except subprocess.TimeoutExpired: return {"target":target,"status":"timeout"}
  output=p.stdout+"\n"+p.stderr
  loss=re.search(r"([0-9.]+)% packet loss",output)
