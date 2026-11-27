@@ -39,7 +39,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 
 https://github.com/LloydAsp/NodeQuality
 
-上游许可证为 AGPL-3.0。本项目以固定 commit 的独立外部工具方式调用，不复制其源码。
+上游许可证为 AGPL-3.0。本项目以固定 commit 的独立外部工具方式调用，并在本地生成保留测试数据的修改副本。修改方式和第三方许可说明见 [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md)。
 
 ## 验证
 
