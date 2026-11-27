@@ -6,6 +6,18 @@ if plan.get("schema_version")!=1: raise SystemExit("拒绝：不支持的优化�
 allow={"net.ipv4.tcp_congestion_control":{"bbr","cubic","reno"}}
 actions=plan.get("approved",[])
 if not isinstance(actions,list) or len(actions)>16: raise SystemExit("拒绝：approved 必须是最多 16 项的数组")
+def atomic_json(path,value):
+ directory=os.path.dirname(path)
+ fd,tmp=tempfile.mkstemp(prefix=".vps-optimizer-json-",dir=directory)
+ try:
+  with os.fdopen(fd,"w") as f:
+   json.dump(value,f,ensure_ascii=False,indent=2); f.flush(); os.fsync(f.fileno())
+  os.chmod(tmp,0o600); os.replace(tmp,path)
+  dfd=os.open(directory,os.O_RDONLY|getattr(os,"O_DIRECTORY",0))
+  try: os.fsync(dfd)
+  finally: os.close(dfd)
+ finally:
+  if os.path.exists(tmp): os.unlink(tmp)
 before={}; persistent=[]; seen=set()
 for action in actions:
  if not isinstance(action,dict): raise SystemExit("拒绝：动作格式错误")
@@ -24,8 +36,7 @@ for action in actions:
  if persist: persistent.append(action)
 os.makedirs(txn,mode=0o700,exist_ok=True)
 before_path=os.path.join(txn,"before.json")
-with open(before_path,"w") as f: json.dump(before,f,indent=2)
-os.chmod(before_path,0o600)
+atomic_json(before_path,before)
 config_dir=os.environ.get("VPS_OPTIMIZER_SYSCTL_DIR","/etc/sysctl.d")
 config_path=os.path.join(config_dir,"99-vps-optimizer.conf")
 if os.path.isfile(config_path):
@@ -45,13 +56,11 @@ if persistent:
    raise SystemExit("拒绝覆盖非本工具管理的 sysctl 配置："+config_path)
   config_before["content_b64"]=base64.b64encode(old_data).decode()
   config_before["mode"]=os.stat(config_path).st_mode & 0o777
- with open(os.path.join(txn,"before-config.json"),"w") as f: json.dump(config_before,f,indent=2)
- os.chmod(os.path.join(txn,"before-config.json"),0o600)
+ atomic_json(os.path.join(txn,"before-config.json"),config_before)
 journal={"started_at":datetime.datetime.now(datetime.timezone.utc).isoformat(),"status":"applying","approved_actions":actions,"applied":[],"persistent_config":config_path if persistent else None}
 journal_path=os.path.join(txn,"journal.json")
 def save():
- with open(journal_path,"w") as f: json.dump(journal,f,ensure_ascii=False,indent=2)
- os.chmod(journal_path,0o600)
+ atomic_json(journal_path,journal)
 def restore_config():
  if not persistent: return
  if config_before["existed"]:
