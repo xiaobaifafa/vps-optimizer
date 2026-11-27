@@ -57,6 +57,9 @@ for disk,metrics in r.get("disk_sample_1s",{}).items():
   latency=metrics.get(key)
   if isinstance(latency,(int,float)) and latency>=50:
    rec.append({"id":f"disk-latency-{disk}-{kind}","category":"disk","name":f"磁盘 {disk} {kind} latency 偏高","evidence":[f"1 秒采样平均 {kind} latency={latency:.2f} ms，IOPS={metrics.get(kind+'_ops_per_sec')}"],"recommendation":"短时采样可能受偶发 I/O 影响；重复采样并结合业务负载判断，禁止直接修改磁盘调度器。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
+fd_limit=h.get("resources",{}).get("open_files_soft_limit")
+if isinstance(fd_limit,int) and fd_limit<1024:
+ rec.append({"id":"fd-limit-low","category":"system","name":"进程文件描述符软限制偏低","evidence":[f"RLIMIT_NOFILE soft={fd_limit}"],"recommendation":"根据实际连接并发和服务 systemd LimitNOFILE 配置评估；不要只提高全局限制而忽略单服务限制。","risk":"low","requires_confirmation":False,"decision":"informational","action":None})
 security=h.get("resources",{}).get("security_inventory",{})
 ssh=security.get("ssh_effective_config",{})
 if ssh.get("passwordauthentication")=="yes":
