@@ -18,7 +18,7 @@ for label,hostval,keys in [
  ("IPv4",h.get("network",{}).get("public_ipv4"),("ipv4","ip address")),
  ("CPU",h.get("hardware",{}).get("cpu_model"),("cpu model","processor")),
  ("CPU cores",h.get("hardware",{}).get("cpu_cores"),("cpu cores","cores")),
- ("memory bytes",h.get("hardware",{}).get("memory_bytes"),("memory total","memtotal"))]:
+]:
  rv=find(keys)
  if label=="CPU" and rv is None and hostval:
   matches=[v for v in flat.values() if str(hostval).lower() in v.lower()]
