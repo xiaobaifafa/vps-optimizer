@@ -1,12 +1,8 @@
 #!/usr/bin/env python3
 """Conservative evidence-based local and report-aware diagnostic rules."""
-import json,sys,subprocess,pathlib
+import json,sys
 host=json.load(open(sys.argv[1])); report=json.load(open(sys.argv[2])); identity=json.load(open(sys.argv[3]))
 items=[]
-resource_out=subprocess.run([sys.executable,str(pathlib.Path(__file__).with_name("analyze_resources.py")),sys.argv[1],"/dev/stdout"],capture_output=True,text=True)
-if resource_out.returncode == 0:
- try: items.extend(json.loads(resource_out.stdout).get("recommendations",[]))
- except json.JSONDecodeError: pass
 net=host.get("network",{})
 cc=net.get("congestion_control")
 available=net.get("available_congestion_controls",[])
