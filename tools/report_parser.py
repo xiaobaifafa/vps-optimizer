@@ -29,7 +29,9 @@ def parse(path):
   # HTML is retained as evidence; no unsafe script execution or guessed scraping.
   title=re.search(r"<title[^>]*>(.*?)</title>",raw,re.I|re.S)
   return {"source":"nodequality","format":"html","data":{"title":html.unescape(title.group(1)).strip() if title else None,"html_path":str(p),"html_bytes":len(raw.encode())},"warnings":["分享页 HTML 已保存，但尚无经验证的公开结构化接口；不能据此假装已解析测试指标"]}
- return {"source":"nodequality","format":"text","data":{"preview":raw[:20000]},"warnings":["纯文本报告未识别出稳定结构"]}
+ network_url=re.search(r"https?://Report\\.Check\\.Place/net/[A-Za-z0-9_-]+\\.svg",raw,re.I)
+ upload_failed=bool(re.search(r"Insert failed|HTTP[/ ]?5[0-9][0-9]",raw,re.I))
+ return {"source":"nodequality","format":"text","data":{"preview":raw[:20000],"network_quality_report_url":network_url.group(0) if network_url else None,"upload_failed":upload_failed},"warnings":["纯文本报告未识别出稳定结构"]+([ "NodeQuality 上传接口返回失败提示" ] if upload_failed else [])}
 def main():
  ap=argparse.ArgumentParser(); ap.add_argument("path"); ap.add_argument("--output"); a=ap.parse_args()
  result=parse(a.path)
