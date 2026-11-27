@@ -14,6 +14,16 @@ class NodeQualityArtifactsTests(unittest.TestCase):
    self.assertTrue(result["data"]["_meta"]["upload_failed"])
    self.assertTrue(result["data"]["_meta"]["report_timestamp"].startswith("2026-11-28T04:30:00"))
    self.assertIn("ABC123.svg",result["data"]["_meta"]["network_quality_report_url"])
+ def test_directory_with_api_zip_and_record_metadata(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d); archive=p/"nodequality-record.zip"
+   with zipfile.ZipFile(archive,"w") as z:
+    z.writestr("hardware_quality.json",'{"CPU":{"model":"Xeon"}}')
+    z.writestr("header_info.log","报告时间：2026-11-28 12:30:00 CST")
+   (p/"record-meta.json").write_text(json.dumps({"created_at":"2026-11-28T04:30:00+00:00","token":"hidden"}))
+   result=report_parser.parse(p)
+   self.assertEqual(result["data"]["hardware_quality"]["CPU"]["model"],"Xeon")
+   self.assertTrue(result["data"]["_meta"]["report_timestamp"].startswith("2026-11-28T04:30:00"))
  def test_zip_path_traversal_is_ignored(self):
   with tempfile.TemporaryDirectory() as d:
    p=Path(d)/"result.zip"
