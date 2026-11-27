@@ -2,7 +2,8 @@ import base64,hashlib,importlib.util,io,json,sys,tempfile,unittest,zipfile
 from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/"tools"))
-import report_parser\nspec=importlib.util.spec_from_file_location("fetch_nq",Path(__file__).resolve().parents[1]/"tools"/"fetch_nodequality_report.py")
+import report_parser
+spec=importlib.util.spec_from_file_location("fetch_nq",Path(__file__).resolve().parents[1]/"tools"/"fetch_nodequality_report.py")
 mod=importlib.util.module_from_spec(spec); spec.loader.exec_module(mod)
 class FetchNodeQualityTests(unittest.TestCase):
  def make_record(self):
