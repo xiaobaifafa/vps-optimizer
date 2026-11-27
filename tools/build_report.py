@@ -16,4 +16,4 @@ if probe_path:
    lines.append(f"- {x.get('target')}：状态 {x.get('status')}，丢包 {x.get('packet_loss_percent')}%，平均 RTT {x.get('rtt_avg_ms')} ms，抖动 {x.get('rtt_jitter_ms')} ms")
  except (OSError,json.JSONDecodeError):
   lines += ["","## ICMP 网络探测","- 探测结果文件无法读取"]
-open(sys.argv[5],"w").write("\\n".join(lines)+"\\n")
+open(sys.argv[5],"w").write("\n".join(lines)+"\n")
