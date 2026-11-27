@@ -16,7 +16,7 @@ sudo bash optimizer.sh parse /path/to/report.zip
 
 - 本机信息采集：系统、内核、虚拟化、CPU、内存、公网 IP、网卡、拥塞控制能力。
 - 资源采集：load average、uptime、Swap、文件系统空间、进程数量、网卡累计错误/丢弃计数、TCP 累计统计、失败 systemd 单元和 OOM 关键词计数（可用时）。
-- NodeQuality 输入：通过签名记录 API 解析分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件。自动模式会在清理 BenchOS 前保留原始 JSON、日志和 ZIP，供优化猫直接分析。
+- NodeQuality 输入：通过签名记录 API 解析分享链接、固定 commit 自动运行、导入本地 JSON/ZIP/目录文件；API 不可用时保存 HTML 作为未验证来源，支持导入浏览器导出的 record JSON。自动模式会在清理 BenchOS 前保留原始 JSON、日志和 ZIP，供优化猫直接分析。
 - 报告安全：不执行分享页 HTML；没有可信结构化数据时明确标记无法解析。
 - 身份核验：要求公网 IPv4 加 CPU 型号或核心数至少两个独立信号匹配，并检查 NodeQuality 测试时间；超过 30 天、时间未知或身份不匹配时不信任报告。
 - 网络测试：用户主动输入 YES 后，对固定目标执行有限次数 ICMP、TCP 443 连接和 HTTPS DNS/TCP/TLS/TTFB 耗时测试；可选进行优化后同目标复测。
