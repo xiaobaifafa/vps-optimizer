@@ -10,6 +10,19 @@ if nqdata.get("network_quality_report_url"):
 if nqdata.get("upload_failed"):
  lines.append("- NodeQuality 综合报告上传：检测到上传失败提示；不能假定完整报告已保存")
 for c in identity.get("checks",[]): lines.append(f"- 核验 {c['field']}：{'一致' if c['match'] else '不一致'}")
+report_metrics=diag.get("report_metrics",{})
+if report_metrics:
+ lines += ["","## NodeQuality 专项分析"]
+ hw=report_metrics.get("hardware",{})
+ if hw: lines.append(f"- 测试硬件：CPU {hw.get('cpu_model')} / {hw.get('cpu_cores')} 核；内存 {hw.get('memory_total')}；Geekbench 5 {hw.get('geekbench5')}")
+ for ip in report_metrics.get("ip_quality",[]):
+  lines.append(f"- IP 声誉：{ip.get('ip')}；组织 {ip.get('organization')}；位置 {ip.get('city')}；黑名单命中 {ip.get('blacklisted_count')}；标记 {', '.join(ip.get('flagged_factors',[])) or '无'}")
+ speed=report_metrics.get("speedtest",{})
+ if speed: lines.append(f"- Speedtest 平均下载：{speed.get('average_download_mbps')} Mbps（{len(speed.get('results',[]))} 个测试点）")
+ intl=report_metrics.get("international_transfer",{})
+ if intl: lines.append(f"- 国际传输平均下载：{intl.get('average_download_mbps')} Mbps；平均延迟：{intl.get('average_latency_ms')} ms")
+ for route in report_metrics.get("backroute_trace_excerpt",[]): lines.append("- 回程路由："+route)
+for w in diag.get("report_insights_warnings",[]): lines.append("- NodeQuality 分析注意："+w)
 lines += ["","## 诊断建议"]
 for x in diag.get("recommendations",[]): lines += [f"### {x['name']}",f"- 分类：{x['category']}",f"- 证据：{'；'.join(x.get('evidence',[]))}",f"- 建议：{x['recommendation']}",f"- 风险：{x['risk']}",f"- 决策：{x.get('decision')}"]
 def safe_scalar_rows(obj,prefix="",limit=60):
