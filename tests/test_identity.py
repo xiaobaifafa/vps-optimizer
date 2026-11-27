@@ -20,6 +20,17 @@ class IdentityTests(unittest.TestCase):
   report={"data":{"IPQuality":{"Head":{"IP":"203.0.113.8"},"CPU":{"model":"Intel Xeon Gold"}},"_meta":{"report_timestamp":ts()}}}
   rc,out=self.run_check(host,report)
   self.assertEqual(rc,0); self.assertTrue(out["trusted_for_report_derived_diagnosis"])
+ def test_memory_mismatch_fails_identity(self):
+  host={"network":{"public_ipv4":"203.0.113.8"},"hardware":{"cpu_model":"Intel Xeon Gold","memory_bytes":4*1024**3}}
+  report={"data":{"header":{"ipv4":"203.0.113.8","cpu_model":"Intel Xeon Gold"},"hardware_quality":{"Memory":{"summary":{"total":"16 GB"}}},"_meta":{"report_timestamp":ts()}}}
+  rc,out=self.run_check(host,report)
+  self.assertNotEqual(rc,0); self.assertEqual(out["status"],"mismatch")
+ def test_virtualization_is_advisory(self):
+  host={"system":{"virtualization":"kvm"},"network":{"public_ipv4":"203.0.113.8"},"hardware":{"cpu_model":"Intel Xeon Gold"}}
+  report={"data":{"header":{"ipv4":"203.0.113.8","cpu_model":"Intel Xeon Gold"},"hardware_quality":{"OS":{"virtualization":{"type":"qemu"}}},"_meta":{"report_timestamp":ts()}}}
+  rc,out=self.run_check(host,report)
+  self.assertEqual(rc,0); self.assertEqual(out["status"],"matched")
+  self.assertEqual(out["advisory_checks"][0]["field"],"virtualization")
  def test_mismatch_is_not_trusted(self):
   host={"network":{"public_ipv4":"203.0.113.8"},"hardware":{"cpu_model":"Intel Xeon Gold"}}
   report={"data":{"header":{"ipv4":"198.51.100.4","cpu_model":"Intel Xeon Gold"},"_meta":{"report_timestamp":ts()}}}
