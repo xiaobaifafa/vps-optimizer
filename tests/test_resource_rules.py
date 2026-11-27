@@ -25,6 +25,15 @@ class ResourceRuleTests(unittest.TestCase):
    subprocess.run([sys.executable,str(ROOT/"tools/analyze_resources.py"),str(h),str(o)],check=True)
    ids={x["id"] for x in json.loads(o.read_text())["recommendations"]}
    self.assertIn("cpu-steal",ids); self.assertIn("cpu-iowait",ids); self.assertIn("disk-latency-vda-read",ids)
+ def test_ssh_posture_is_advisory_only(self):
+  with tempfile.TemporaryDirectory() as d:
+   h=Path(d)/"h.json"; o=Path(d)/"o.json"
+   h.write_text(json.dumps({"resources":{"security_inventory":{"ssh_effective_config":{"passwordauthentication":"yes","permitrootlogin":"yes","maxauthtries":"8"}}}}))
+   subprocess.run([sys.executable,str(ROOT/"tools/analyze_resources.py"),str(h),str(o)],check=True)
+   rec=json.loads(o.read_text())["recommendations"]
+   ids={x["id"] for x in rec}
+   self.assertIn("ssh-password-auth",ids); self.assertIn("ssh-root-login",ids)
+   self.assertTrue(all(x.get("action") is None for x in rec))
  def test_no_pressure_no_recommendation(self):
   with tempfile.TemporaryDirectory() as d:
    h=Path(d)/"h.json"; o=Path(d)/"o.json"
