@@ -54,4 +54,32 @@ try:
    r["tcp_counters"]={k:int(data[k]) for k in ("ActiveOpens","PassiveOpens","AttemptFails","EstabResets","InSegs","OutSegs","RetransSegs") if k in data}
    break
 except (OSError,ValueError): pass
+try:
+ lines=open("/proc/net/netstat").read().splitlines()
+ for i,line in enumerate(lines[:-1]):
+  if line.startswith("TcpExt:") and lines[i+1].startswith("TcpExt:"):
+   keys=line.split()[1:]; vals=lines[i+1].split()[1:]; data=dict(zip(keys,vals))
+   r["tcp_extended_counters"]={k:int(data[k]) for k in ("ListenOverflows","ListenDrops","TCPTimeouts","TCPSynRetrans","TCPBacklogDrop") if k in data}
+   break
+except (OSError,ValueError): pass
+for label,path in (("count","/proc/sys/net/netfilter/nf_conntrack_count"),("max","/proc/sys/net/netfilter/nf_conntrack_max")):
+ try: r["conntrack_"+label]=int(open(path).read().strip())
+ except (OSError,ValueError): r["conntrack_"+label]=None
+psi={}
+for resource_name in ("cpu","memory","io"):
+ try:
+  entries={}
+  for line in open(f"/proc/pressure/{resource_name}"):
+   fields=line.split()
+   if not fields: continue
+   kind=fields[0]; values={}
+   for item in fields[1:]:
+    if "=" in item:
+     k,v=item.split("=",1)
+     try: values[k]=float(v)
+     except ValueError: pass
+   entries[kind]=values
+  psi[resource_name]=entries
+ except OSError: pass
+r["pressure_stall_information"]=psi
 with open(p,"w") as f: json.dump(d,f,ensure_ascii=False,indent=2)
