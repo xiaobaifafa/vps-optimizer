@@ -12,11 +12,15 @@ nodequality_choose_report(){
     2) nodequality_run "$RUN_DIR/nodequality" ;;
     3)
       printf '请输入本地报告文件路径：'; read -r NQ_FILE
-      [[ -f "$NQ_FILE" ]] || { warn '文件不存在'; return 1; }
-      local imported
-      imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
-      cp -- "$NQ_FILE" "$imported"
-      NQ_REPORT="$imported"
+      [[ -f "$NQ_FILE" || -d "$NQ_FILE" ]] || { warn '文件或目录不存在'; return 1; }
+      if [[ -d "$NQ_FILE" ]]; then
+        NQ_REPORT="$NQ_FILE"
+      else
+        local imported
+        imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
+        cp -- "$NQ_FILE" "$imported"
+        NQ_REPORT="$imported"
+      fi
       ;;
     *) warn '无效选择'; return 1 ;;
   esac
@@ -86,6 +90,6 @@ nodequality_run(){
 }
 parse_report(){
   local file="$1"
-  [[ -f "$file" ]] || fail "文件不存在：$file"
+  [[ -f "$file" || -d "$file" ]] || fail "文件或目录不存在：$file"
   python3 "$ROOT_DIR/tools/report_parser.py" "$file"
 }
