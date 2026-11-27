@@ -37,6 +37,20 @@ nodequality_run(){
   mkdir -p "$dest"
   warn '自动模式将调用固定 commit 的 NodeQuality 官方脚本。'
   curl --fail --location --silent --show-error --max-time 30 https://raw.githubusercontent.com/LloydAsp/NodeQuality/a92fca6c0067df29ddd03fdc2fee6f3000f64545/NodeQuality.sh -o "$script" || { warn '下载 NodeQuality 失败'; return 1; }
+  python3 - "$script" <<'PY'
+import hashlib,sys
+from pathlib import Path
+p=Path(sys.argv[1]); data=p.read_bytes()
+expected="55cddcdf488682c642b1fc82b50c658717c19c4c"
+actual=hashlib.sha1(b"blob "+str(len(data)).encode()+b"\\0"+data).hexdigest()
+if actual!=expected: raise SystemExit("NodeQuality launcher Git blob SHA-1 mismatch; refusing to execute")
+text=data.decode()
+old='raw_file_prefix="https://raw.githubusercontent.com/LloydAsp/NodeQuality/refs/heads/main"'
+new='raw_file_prefix="https://raw.githubusercontent.com/LloydAsp/NodeQuality/a92fca6c0067df29ddd03fdc2fee6f3000f64545"'
+if old not in text: raise SystemExit("Cannot pin NodeQuality component source; refusing to execute")
+p.write_text(text.replace(old,new))
+PY
+  chmod 700 "$script"
   printf '\n即将执行 NodeQuality 官方脚本（第三方代码），请先检查：%s\n确认执行请输入 RUN：' "$script"
   read -r approval
   [[ "$approval" == RUN ]] || { warn '用户取消 NodeQuality 执行'; return 1; }
