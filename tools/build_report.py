@@ -18,7 +18,7 @@ if report_metrics:
  for ip in report_metrics.get("ip_quality",[]):
   lines.append(f"- IP 声誉：{ip.get('ip')}；组织 {ip.get('organization')}；位置 {ip.get('city')}；黑名单命中 {ip.get('blacklisted_count')}；标记 {', '.join(ip.get('flagged_factors',[])) or '无'}")
  speed=report_metrics.get("speedtest",{})
- if speed: lines.append(f"- Speedtest 平均下载：{speed.get('average_download_mbps')} Mbps（{len(speed.get('results',[]))} 个测试点）")
+ if speed: lines.append(f"- Speedtest 平均下载：{speed.get('average_download_mbps')} Mbps；平均上传：{speed.get('average_upload_mbps')} Mbps；平均下载延迟：{speed.get('average_download_delay_ms')} ms（{len(speed.get('results',[]))} 个测试点）")
  intl=report_metrics.get("international_transfer",{})
  if intl: lines.append(f"- 国际传输平均下载：{intl.get('average_download_mbps')} Mbps；平均延迟：{intl.get('average_latency_ms')} ms")
  for route in report_metrics.get("backroute_trace_excerpt",[]): lines.append("- 回程路由："+route)
