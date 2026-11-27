@@ -1,0 +1,21 @@
+import json,subprocess,sys,tempfile,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+class ReportTests(unittest.TestCase):
+ def test_before_after_probe_and_host_snapshot(self):
+  with tempfile.TemporaryDirectory() as d:
+   p=Path(d)
+   host={"system":{"os_id":"debian","os_version":"12","kernel":"6.1"},"hardware":{"cpu_model":"test","cpu_cores":2,"memory_bytes":1024},"network":{"public_ipv4":"203.0.113.1","congestion_control":"cubic"},"resources":{}}
+   after=json.loads(json.dumps(host)); after["network"]["congestion_control"]="bbr"
+   report={"source":"nodequality","format":"json","warnings":[]}
+   diag={"recommendations":[]}; identity={"status":"matched","checks":[]}
+   files=[]
+   for name,obj in [("host",host),("after",after),("report",report),("diag",diag),("identity",identity)]:
+    f=p/(name+".json"); f.write_text(json.dumps(obj)); files.append(f)
+   before=p/"before.json"; before.write_text(json.dumps({"tested_at":"before","method":"ICMP","results":[{"target":"1.1.1.1","rtt_avg_ms":100,"packet_loss_percent":0}]}))
+   after_probe=p/"after-probe.json"; after_probe.write_text(json.dumps({"tested_at":"after","results":[{"target":"1.1.1.1","rtt_avg_ms":90,"packet_loss_percent":0}]}))
+   out=p/"report.md"
+   subprocess.run([sys.executable,str(ROOT/"tools/build_report.py"),str(files[0]),str(files[2]),str(files[3]),str(files[4]),str(out),str(before),str(files[1]),str(after_probe)],check=True)
+   text=out.read_text()
+   self.assertIn("cubic → bbr",text); self.assertIn("100 → 90 ms",text)
+if __name__=="__main__": unittest.main()
