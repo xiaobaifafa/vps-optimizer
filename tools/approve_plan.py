@@ -20,7 +20,8 @@ for item in d.get("recommendations",[]):
   continue
  ans=input("执行此项？输入 YES 才执行，其余均视为 NO：[YES/NO] ").strip().upper()
  if ans=="YES":
-  approved.append({"key":key,"value":value,"recommendation_id":item.get("id")})
-  decisions.append({"id":item.get("id"),"decision":"approved"})
+  persist=input("是否写入 /etc/sysctl.d/99-vps-optimizer.conf，重启后继续生效？输入 YES 才持久化：[YES/NO] ").strip().upper()=="YES"
+  approved.append({"key":key,"value":value,"persist":persist,"recommendation_id":item.get("id")})
+  decisions.append({"id":item.get("id"),"decision":"approved","persistent":persist})
  else: decisions.append({"id":item.get("id"),"decision":"declined"})
 json.dump({"schema_version":1,"approved":approved,"decisions":decisions},open(sys.argv[2],"w"),ensure_ascii=False,indent=2)
