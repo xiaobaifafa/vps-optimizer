@@ -50,7 +50,8 @@ def parse(path):
      with zipfile.ZipFile(f) as archive: nested=parse_zip_archive(archive)
      for key,value in nested.get("data",{}).items():
       if key!="_meta": data.setdefault(key,value)
-     zip_meta.update(nested.get("data",{}).get("_meta",{}))\n     logs.update(nested.get("data",{}).get("_logs",{}))
+     zip_meta.update(nested.get("data",{}).get("_meta",{}))
+     logs.update(nested.get("data",{}).get("_logs",{}))
    except (OSError,json.JSONDecodeError,zipfile.BadZipFile): continue
   meta=extract_log_metadata(logs)
   for key,value in zip_meta.items():
