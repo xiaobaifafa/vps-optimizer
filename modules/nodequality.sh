@@ -72,7 +72,6 @@ preserve='''    post_check_mount
 if cleanup not in text: raise SystemExit("Cannot safely locate NodeQuality cleanup insertion point")
 p.write_text(text.replace(cleanup,preserve,1))
 PY
-PY
   chmod 700 "$script"
   printf '\n即将执行 NodeQuality 官方脚本（第三方代码），请先检查：%s\n确认执行请输入 RUN：' "$script"
   read -r approval
@@ -88,10 +87,15 @@ PY
     nodequality_fetch_shared "$share_url" "$dest/shared-report"
     return $?
   fi
-  warn "NodeQuality 运行结束（退出码 $rc），但输出中未发现分享链接。日志已保存：$run_log"
-  # Preserve the run log as the import artifact; parser will label it as unstructured text.
-  # shellcheck disable=SC2034
-  NQ_REPORT="$run_log"
+  if [[ -d "$dest/nodequality-results" ]]; then
+    warn "NodeQuality 原始测试 JSON/日志已保存在：$dest/nodequality-results"
+    # shellcheck disable=SC2034
+    NQ_REPORT="$dest/nodequality-results"
+  else
+    warn "NodeQuality 运行结束（退出码 $rc），但没有保留下测试结果。日志已保存：$run_log"
+    # shellcheck disable=SC2034
+    NQ_REPORT="$run_log"
+  fi
   return 0
 }
 parse_report(){
