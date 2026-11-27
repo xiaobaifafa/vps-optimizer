@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Safely normalize NodeQuality JSON, ZIP archives, result directories and text logs."""
-import argparse,json,zipfile,re,html,sys,datetime,io
+import argparse,json,zipfile,re,html,sys,datetime,io,zlib
 from pathlib import Path
 MAX_FILES=256
 MAX_MEMBER=20*1024*1024
@@ -31,7 +31,7 @@ def parse_zip_archive(archive):
     if actual_total>MAX_TOTAL: return {"source":"nodequality","format":"zip","data":{},"warnings":["实际解压数据超过安全限制"]}
     if name.lower().endswith(".json"): data[Path(name).stem]=json.loads(raw)
     else: logs[Path(name).name]=raw.decode(errors="replace")
-   except (json.JSONDecodeError,UnicodeDecodeError,RuntimeError,zipfile.BadZipFile): pass
+   except (json.JSONDecodeError,UnicodeDecodeError,RuntimeError,zipfile.BadZipFile,EOFError,zlib.error): pass
  meta=extract_log_metadata(logs); data["_meta"]=meta
  return {"source":"nodequality","format":"zip-json" if len(data)>1 else "zip-logs","data":data,"warnings":(["压缩包中未找到可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
 def parse(path):
