@@ -66,7 +66,7 @@ raise SystemExit(2)
  def test_runtime_only_refuses_existing_persistent_value(self):
   plan=self.d/"plan.json"; txn=self.d/"txn-runtime-only"; conf=self.d/"sysctl-old"; conf.mkdir()
   self.env["VPS_OPTIMIZER_SYSCTL_DIR"]=str(conf)
-  config=conf/"99-vps-optimizer.conf"; original="# Managed by VPS Optimizer\\nnet.ipv4.tcp_congestion_control = bbr\n"; config.write_text(original)
+  config=conf/"99-vps-optimizer.conf"; original="# Managed by VPS Optimizer\nnet.ipv4.tcp_congestion_control = bbr\n"; config.write_text(original)
   plan.write_text(json.dumps({"schema_version":1,"approved":[{"key":"net.ipv4.tcp_congestion_control","value":"bbr","persist":False}]}))
   p=subprocess.run([sys.executable,str(ROOT/"tools/apply_plan.py"),str(plan),str(txn)],env=self.env,capture_output=True,text=True)
   self.assertNotEqual(p.returncode,0); self.assertIn("仅运行时",p.stderr)
