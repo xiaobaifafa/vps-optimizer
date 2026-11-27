@@ -2,7 +2,7 @@
 # VPS Optimizer 2.0 - one-command detect -> snapshot -> optimize -> verify -> report
 set -Eeuo pipefail
 IFS=$'\n\t'
-APP_VERSION='2.0.1'
+APP_VERSION='2.1.0'
 BASE='/var/lib/vps-optimizer'
 RUN_ID="$(date +%Y%m%d-%H%M%S)"
 RUN_DIR="$BASE/runs/$RUN_ID"
