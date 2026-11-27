@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Add read-only host resource inventory using Python standard library only."""
-import json,sys,os,shutil,resource
+import json,sys,os,shutil,resource,subprocess,re
 p=sys.argv[1]
 with open(p) as f: d=json.load(f)
 r=d.setdefault("resources",{})
@@ -37,6 +37,14 @@ for name in os.listdir("/sys/class/net"):
   except (OSError,ValueError): pass
  interfaces[name]=counters
 r["network_interfaces"]=interfaces
+try:
+ q=subprocess.run(["systemctl","list-units","--failed","--no-legend","--plain"],capture_output=True,text=True,timeout=3)
+ r["failed_systemd_units"]=len([x for x in q.stdout.splitlines() if x.strip()]) if q.returncode==0 else None
+except (FileNotFoundError,subprocess.TimeoutExpired): r["failed_systemd_units"]=None
+try:
+ q=subprocess.run(["journalctl","-k","-b","--no-pager","-g","out of memory|oom-kill|killed process"],capture_output=True,text=True,timeout=4)
+ r["kernel_oom_log_matches"]=len([x for x in q.stdout.splitlines() if x.strip()]) if q.returncode==0 else None
+except (FileNotFoundError,subprocess.TimeoutExpired): r["kernel_oom_log_matches"]=None
 try:
  lines=open("/proc/net/snmp").read().splitlines()
  for i,line in enumerate(lines[:-1]):
