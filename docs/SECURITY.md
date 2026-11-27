@@ -11,4 +11,4 @@
 - Store snapshots and reports with restrictive permissions; avoid collecting secrets.
 - Do not include environment variables, credentials, SSH private keys, or full process command lines containing secrets in reports.
 - Destructive/network-lockout changes require separate recovery design and must remain disabled by default.
-- Runtime sysctl changes are temporary; persistent configuration changes are not implemented in this development stage.
+- Runtime sysctl changes are temporary unless the user separately approves persistence for that item. Persistent configuration is written only to the tool-owned `/etc/sysctl.d/99-vps-optimizer.conf`; an existing file without the tool marker is never overwritten. Original file contents/mode are backed up and rollback restores or removes the managed file.
