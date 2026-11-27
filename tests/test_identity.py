@@ -1,0 +1,20 @@
+import json,subprocess,sys,tempfile,unittest
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[1]
+class IdentityTests(unittest.TestCase):
+ def run_check(self,host,report):
+  with tempfile.TemporaryDirectory() as d:
+   h=Path(d)/"h.json"; r=Path(d)/"r.json"; o=Path(d)/"i.json"
+   h.write_text(json.dumps(host)); r.write_text(json.dumps(report))
+   p=subprocess.run([sys.executable,str(ROOT/"tools/identity_check.py"),str(h),str(r),str(o)],capture_output=True,text=True)
+   return p.returncode,json.loads(o.read_text())
+ def test_matching_ipv4(self):
+  rc,out=self.run_check({"network":{"public_ipv4":"203.0.113.8"}},{"data":{"header":{"ipv4":"203.0.113.8"}}})
+  self.assertEqual(rc,0); self.assertEqual(out["status"],"matched")
+ def test_mismatch_is_not_trusted(self):
+  rc,out=self.run_check({"network":{"public_ipv4":"203.0.113.8"}},{"data":{"header":{"ipv4":"198.51.100.4"}}})
+  self.assertNotEqual(rc,0); self.assertEqual(out["status"],"mismatch"); self.assertFalse(out["trusted_for_report_derived_diagnosis"])
+ def test_html_without_identity_is_unverifiable(self):
+  rc,out=self.run_check({"network":{"public_ipv4":"203.0.113.8"}},{"format":"html","data":{"title":"NodeQuality"}})
+  self.assertNotEqual(rc,0); self.assertEqual(out["status"],"unverifiable")
+if __name__=="__main__": unittest.main()
