@@ -27,7 +27,7 @@ nodequality_fetch_shared(){
   if python3 "$ROOT_DIR/tools/fetch_nodequality_report.py" "$url" --output "$archive" --meta-output "$dest/record-meta.json"; then
     log "NodeQuality 分享报告 API 已解析，原始 ZIP：$archive"
     # shellcheck disable=SC2034
-    NQ_REPORT="$archive"
+    NQ_REPORT="$dest"
     return 0
   fi
   warn 'NodeQuality API 读取失败，退回保存分享页 HTML；HTML 不会被误当作测试指标。'
