@@ -18,6 +18,7 @@ A feature is not complete merely because a stub exists. CI success is not equiva
 - [x] Add bounded opt-in ICMP probes to three fixed public targets.
 - [x] Add evidence-only CPU load, disk pressure and swap pressure recommendations.
 - [x] Add allow-listed transactional sysctl executor and rollback primitive.
+- [x] Add separately approved persistent sysctl config with ownership marker, backup, and rollback tests.
 - [x] Add initial report generation and CI test workflow.
 - [ ] Verify official NodeQuality prompts, output files, upload response and cleanup on clean Debian/Ubuntu VPS.
 - [ ] Confirm NodeQuality share page's supported structured-data endpoint, then implement and test metric extraction.
