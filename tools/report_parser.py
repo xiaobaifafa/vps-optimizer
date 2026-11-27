@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Safely normalize NodeQuality JSON, ZIP archives, result directories and text logs."""
-import argparse,json,zipfile,re,html,sys,datetime
+import argparse,json,zipfile,re,html,sys,datetime,io
 from pathlib import Path
 MAX_FILES=256
 MAX_MEMBER=20*1024*1024
@@ -14,47 +14,50 @@ def extract_log_metadata(texts):
   try: report_time=datetime.datetime.strptime(stamp.group(1),"%Y-%m-%d %H:%M:%S").replace(tzinfo=datetime.timezone(datetime.timedelta(hours=8))).astimezone(datetime.timezone.utc).isoformat()
   except ValueError: pass
  return {"network_quality_report_url":url.group(0) if url else None,"upload_failed":bool(re.search(r"Insert failed|HTTP[/ ]?5[0-9][0-9]",joined,re.I)),"report_timestamp":report_time}
+def parse_zip_archive(archive):
+ data={}; logs={}; total=0; infos=archive.infolist()
+ if len(infos)>MAX_FILES: return {"source":"nodequality","format":"zip","data":{},"warnings":["压缩包文件数量超过安全限制"]}
+ for info in infos:
+  name=info.filename; parts=Path(name).parts
+  if name.startswith("/") or ".." in parts or info.is_dir(): continue
+  if info.file_size>MAX_MEMBER: continue
+  total+=info.file_size
+  if total>MAX_TOTAL: return {"source":"nodequality","format":"zip","data":{},"warnings":["压缩包解压总大小超过安全限制"]}
+  if name.lower().endswith(".json"):
+   try: data[Path(name).stem]=json.loads(archive.read(info))
+   except (json.JSONDecodeError,UnicodeDecodeError): pass
+  elif name.lower().endswith(".log"):
+   try: logs[Path(name).name]=archive.read(info).decode(errors="replace")
+   except Exception: pass
+ meta=extract_log_metadata(logs); data["_meta"]=meta
+ return {"source":"nodequality","format":"zip-json" if len(data)>1 else "zip-logs","data":data,"warnings":(["压缩包中未找到可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
 def parse(path):
  p=Path(path)
  if p.is_dir():
-  data={}; logs={}
-  files=list(p.rglob("*"))
+  data={}; logs={}; files=list(p.rglob("*"))
   if len(files)>MAX_FILES: return {"source":"nodequality","format":"directory","data":{},"warnings":["目录文件数量超过安全限制"]}
   for f in files:
    if not f.is_file() or f.is_symlink(): continue
    try:
-    size=f.stat().st_size
-    if size>MAX_MEMBER: continue
+    if f.stat().st_size>MAX_MEMBER: continue
     if f.suffix.lower()==".json": data[f.stem]=json.loads(f.read_text(errors="replace"))
     elif f.suffix.lower()==".log": logs[f.name]=f.read_text(errors="replace")
    except (OSError,json.JSONDecodeError): continue
-  meta=extract_log_metadata(logs)
-  data["_meta"]=meta
+  meta=extract_log_metadata(logs); data["_meta"]=meta
   return {"source":"nodequality","format":"directory-json" if len(data)>1 else "directory-logs","data":data,"warnings":(["未发现可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
  if zipfile.is_zipfile(p):
-  data={}; logs={}; total=0
-  with zipfile.ZipFile(p) as z:
-   infos=z.infolist()
-   if len(infos)>MAX_FILES: return {"source":"nodequality","format":"zip","data":{},"warnings":["压缩包文件数量超过安全限制"]}
-   for info in infos:
-    name=info.filename
-    parts=Path(name).parts
-    if name.startswith("/") or ".." in parts or info.is_dir(): continue
-    if info.file_size>MAX_MEMBER: continue
-    total+=info.file_size
-    if total>MAX_TOTAL: return {"source":"nodequality","format":"zip","data":{},"warnings":["压缩包解压总大小超过安全限制"]}
-    if name.lower().endswith(".json"):
-     try: data[Path(name).stem]=json.loads(z.read(info))
-     except (json.JSONDecodeError,UnicodeDecodeError): pass
-    elif name.lower().endswith(".log"):
-     try: logs[Path(name).name]=z.read(info).decode(errors="replace")
-     except Exception: pass
-  meta=extract_log_metadata(logs); data["_meta"]=meta
-  return {"source":"nodequality","format":"zip-json" if len(data)>1 else "zip-logs","data":data,"warnings":(["压缩包中未找到可解析 JSON"] if len(data)<=1 else [])+([ "NodeQuality 上传接口返回失败提示" ] if meta["upload_failed"] else [])}
+  with zipfile.ZipFile(p) as archive: return parse_zip_archive(archive)
  if p.stat().st_size>MAX_MEMBER: return {"source":"nodequality","format":"unknown","data":{},"warnings":["文件超过 20 MiB 安全限制"]}
  raw=p.read_text(errors="replace")
  try:
   obj=json.loads(raw)
+  if isinstance(obj,dict) and isinstance(obj.get("data"),dict) and obj["data"].get("result"):
+   from fetch_nodequality_report import decode_record
+   blob,record_meta=decode_record(obj)
+   with zipfile.ZipFile(io.BytesIO(blob)) as archive:
+    normalized=parse_zip_archive(archive)
+   normalized["record_meta"]=record_meta
+   return normalized
   return {"source":"nodequality","format":"json","data":obj,"warnings":[]}
  except json.JSONDecodeError: pass
  if p.suffix.lower() in (".html",".htm"):
