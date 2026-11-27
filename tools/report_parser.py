@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Safely normalize NodeQuality JSON, ZIP archives, result directories and text logs."""
-import argparse,json,zipfile,re,html,sys
+import argparse,json,zipfile,re,html,sys,datetime
 from pathlib import Path
 MAX_FILES=256
 MAX_MEMBER=20*1024*1024
