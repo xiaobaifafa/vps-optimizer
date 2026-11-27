@@ -77,7 +77,7 @@ try:
   lines=["# Managed by VPS Optimizer; changes are recorded in transaction journal."]
   for action in persistent: lines.append(f"{action['key']} = {action['value']}")
   fd,tmp=tempfile.mkstemp(prefix=".vps-optimizer-",dir=config_dir)
-  with os.fdopen(fd,"w") as f: f.write("\n".join(lines)+"\n")
+  with os.fdopen(fd,"w") as f: f.write("\n".join(lines)+"\n"); f.flush(); os.fsync(f.fileno())
   os.chmod(tmp,0o644); os.replace(tmp,config_path)
   subprocess.run(["sysctl","-p",config_path],check=True,capture_output=True,text=True)
  for action in actions:
