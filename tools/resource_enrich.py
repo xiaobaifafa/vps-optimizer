@@ -28,6 +28,8 @@ try: r["process_count"]=sum(1 for x in os.listdir("/proc") if x.isdigit())
 except OSError: pass
 try: r["open_files_soft_limit"]=resource.getrlimit(resource.RLIMIT_NOFILE)[0]
 except (AttributeError,OSError): pass
+try: r["open_files_soft_limit"]=resource.getrlimit(resource.RLIMIT_NOFILE)[0]
+except (AttributeError,OSError): pass
 interfaces={}
 for name in os.listdir("/sys/class/net"):
  if name=="lo": continue
