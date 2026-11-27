@@ -38,5 +38,20 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.13'
+      - name: CLI smoke test
+        run: |
+          bash optimizer.sh version
+          bash optimizer.sh help
       - name: Read-only host collection smoke test
-        run: sudo bash optimizer.sh detect
+        run: |
+          sudo bash optimizer.sh detect
+          sudo python3 - <<'PY'
+          import glob,json
+          paths=glob.glob('/var/lib/vps-optimizer/runs/*/host.json')
+          assert paths, 'host.json was not created'
+          data=json.load(open(paths[-1]))
+          assert 'system' in data and 'hardware' in data and 'network' in data
+          assert 'resources' in data
+          assert 'security_inventory' in data['resources']
+          print('Host inventory JSON smoke test passed:', paths[-1])
+          PY
