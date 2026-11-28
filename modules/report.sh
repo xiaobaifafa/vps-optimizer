@@ -1,5 +1,16 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
+ask_yes_no(){
+  local prompt="$1" answer
+  while true; do
+    if ! IFS= read -e -r -p "$prompt" answer; then return 1; fi
+    case "${answer,,}" in
+      yes|y) return 0 ;;
+      no|n|"") return 1 ;;
+      *) printf '无法识别输入，请输入 yes/y 或 no/n；可用退格键修改。\n' ;;
+    esac
+  done
+}
 generate_report(){
   local host="$1" report="$2" diagnosis="$3" identity="$4" output="$5"
   local before_probe="" after_host="" after_probe=""
@@ -12,9 +23,7 @@ generate_report(){
 interactive_run(){
   collect_host "$RUN_DIR/host.json"
   log '本机基线采集完成。'
-  printf '\n是否执行额外网络探测（3 个公共目标 ICMP/TCP、2 个 HTTPS 目标及路由追踪，约 30-85 秒）？[YES/NO]：'
-  read -r probe_answer
-  if [[ "$probe_answer" == "YES" ]]; then
+  if ask_yes_no '是否执行额外网络探测（3 个公共目标 ICMP/TCP、2 个 HTTPS 目标及路由追踪，约 30-85 秒）？[yes/no]：'; then
     python3 "$ROOT_DIR/tools/network_probe.py" --output "$RUN_DIR/network-probe.json" || warn 'ICMP 探测失败'
   fi
   if ! nodequality_choose_report; then warn 'NodeQuality 报告未能获取；将继续本机诊断，报告来源标记为 unavailable。'; NQ_REPORT=''; fi
@@ -41,12 +50,8 @@ interactive_run(){
     fi
     cat "$RUN_DIR/apply.log"
     collect_host "$RUN_DIR/host-after.json"
-    if [[ -f "$RUN_DIR/network-probe.json" ]]; then
-      printf '\n已执行配置调整，是否进行相同目标的优化后 ICMP 复测？[YES/NO]：'
-      read -r after_answer
-      if [[ "$after_answer" == "YES" ]]; then
-        python3 "$ROOT_DIR/tools/network_probe.py" --output "$RUN_DIR/network-probe-after.json" || warn '优化后 ICMP 复测失败'
-      fi
+    if [[ -f "$RUN_DIR/network-probe.json" ]] && ask_yes_no '已执行配置调整，是否进行相同目标的优化后 ICMP 复测？[yes/no]：'; then
+      python3 "$ROOT_DIR/tools/network_probe.py" --output "$RUN_DIR/network-probe-after.json" || warn '优化后 ICMP 复测失败'
     fi
   fi
   generate_report "$RUN_DIR/host.json" "$normalized" "$RUN_DIR/diagnosis.json" "$RUN_DIR/identity.json" "$RUN_DIR/final-report.md"
