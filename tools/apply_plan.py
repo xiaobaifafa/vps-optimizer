@@ -88,7 +88,10 @@ try:
   if actual!=value: raise RuntimeError(f"验证不一致：{key} expected={value} actual={actual}")
   journal["applied"].append(key); save()
  journal["status"]="applied"; journal["completed_at"]=datetime.datetime.now(datetime.timezone.utc).isoformat(); save()
- if persistent:\n  print("持久化配置已写入并即时读回验证；性能改善仍需同方法复测。")\n else:\n  print("仅运行时参数已生效并即时读回验证；未写入持久化配置，重启后通常恢复原值。性能改善仍需同方法复测。")
+ if persistent:
+  print("持久化配置已写入并即时读回验证；性能改善仍需同方法复测。")
+ else:
+  print("仅运行时参数已生效并即时读回验证；未写入持久化配置，重启后通常恢复原值。性能改善仍需同方法复测。")
 except Exception as exc:
  journal["status"]="rollback_after_error"; journal["error"]=str(exc); save()
  failures=[]
