@@ -1,70 +1,202 @@
 #!/usr/bin/env python3
-"""Verify NodeQuality report identity and freshness before trusting report-derived findings."""
-import json,sys,re,datetime
-host=json.load(open(sys.argv[1])); report=json.load(open(sys.argv[2]))
-flat={}
-def walk(x,p=""):
- if isinstance(x,dict):
-  for k,v in x.items(): walk(v,p+"."+k if p else k)
- elif isinstance(x,list):
-  for v in x: walk(v,p)
- else: flat[p.lower()]=str(x)
-walk(report.get("data",{}))
-def find(keys):
- for k,v in flat.items():
-  if any(x in k for x in keys): return v
- return None
-def memory_bytes(value):
- m=re.search(r"([0-9.]+)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)",str(value),re.I)
- if not m: return None
- factor={"B":1,"KB":1000,"MB":1000**2,"GB":1000**3,"TB":1000**4,"KIB":1024,"MIB":1024**2,"GIB":1024**3,"TIB":1024**4}[m.group(2).upper()]
- return float(m.group(1))*factor
-checks=[]
-host_net=host.get("network",{}); host_hw=host.get("hardware",{})
-for label,hostval,keys in [
- ("IPv4",host_net.get("public_ipv4"),("ipv4","ip address","head.ip")),
- ("CPU",host_hw.get("cpu_model"),("cpu model","processor")),
- ("CPU cores",host_hw.get("cpu_cores"),("cpu cores","cores")),
- ("memory bytes",host_hw.get("memory_bytes"),("memory.summary.total","memory total"))]:
- rv=find(keys)
- if label=="CPU" and rv is None and hostval:
-  if any(str(hostval).lower() in v.lower() for v in flat.values()): rv=str(hostval)
- if label=="IPv4" and rv is None:
-  candidates=[]
-  for value in flat.values(): candidates.extend(re.findall(r"(?<![0-9])(?:[0-9]{1,3}[.]){3}[0-9]{1,3}(?![0-9])",value))
-  candidates=list(dict.fromkeys(candidates))
-  if len(candidates)==1: rv=candidates[0]
- if rv is None or hostval is None: continue
- if label in ("IPv4","CPU"):
-  match=str(hostval).lower() in rv.lower() or rv.lower() in str(hostval).lower()
- elif label=="CPU cores":
-  nums=re.findall(r"\d+",rv); match=bool(nums and int(nums[0])==int(hostval))
- else:
-  parsed=memory_bytes(rv)
-  if parsed is None: continue
-  match=abs(parsed-int(hostval))/max(int(hostval),1)<=0.2
- checks.append({"field":label,"host":hostval,"report":rv,"match":match})
-has_ip=any(x["field"]=="IPv4" for x in checks)
-has_hardware=any(x["field"] in ("CPU","CPU cores") for x in checks)
-status="unverifiable" if not (has_ip and has_hardware) else ("matched" if all(x["match"] for x in checks) else "mismatch")
-advisory_checks=[]
-host_virt=str(host.get("system",{}).get("virtualization") or "").lower()
-report_virt=find(("os.virtualization.type","virtualization.type"))
-if host_virt and report_virt:
- advisory_checks.append({"field":"virtualization","host":host_virt,"report":report_virt,"match":host_virt==report_virt.lower()})
-data=report.get("data",{}); meta=data.get("_meta",data) if isinstance(data,dict) else {}
-timestamp=meta.get("report_timestamp")
-freshness="unknown"; age_days=None
-if timestamp:
- try:
-  dt=datetime.datetime.fromisoformat(str(timestamp).replace("Z","+00:00"))
-  if dt.tzinfo is None: dt=dt.replace(tzinfo=datetime.timezone.utc)
-  age_days=(datetime.datetime.now(datetime.timezone.utc)-dt.astimezone(datetime.timezone.utc)).total_seconds()/86400
-  freshness="future_or_invalid" if age_days < -1 else ("stale" if age_days>30 else "fresh")
- except (ValueError,TypeError): freshness="invalid"
-trusted=status=="matched" and freshness=="fresh"
-result={"status":status,"checks":checks,"advisory_checks":advisory_checks,"freshness":freshness,"report_age_days":round(age_days,2) if age_days is not None else None,"trusted_for_report_derived_diagnosis":trusted,"minimum_identity_signals":"IPv4 plus CPU model or core count","maximum_report_age_days":30}
-out=json.dumps(result,ensure_ascii=False,indent=2)
-if len(sys.argv)>3: open(sys.argv[3],"w").write(out)
-print(out)
-sys.exit(0 if trusted else 1)
+"""Check NodeQuality report freshness and hardware consistency.
+
+The public IP in NodeQuality exports may be masked. IP is therefore recorded
+as advisory evidence only; it is never a hard identity gate.
+"""
+import datetime
+import json
+import re
+import sys
+
+
+def flatten(value, prefix=""):
+    result = {}
+    if isinstance(value, dict):
+        for key, child in value.items():
+            path = f"{prefix}.{key}" if prefix else str(key)
+            result.update(flatten(child, path))
+    elif isinstance(value, list):
+        for index, child in enumerate(value):
+            result.update(flatten(child, f"{prefix}[{index}]"))
+    else:
+        result[prefix.lower()] = value
+    return result
+
+
+def first_value(flat, exact_paths=(), path_suffixes=()):
+    for path in exact_paths:
+        key = path.lower()
+        if key in flat and flat[key] not in (None, ""):
+            return flat[key]
+    for suffix in path_suffixes:
+        suffix = suffix.lower()
+        for key, value in flat.items():
+            if (key == suffix or key.endswith("." + suffix)) and value not in (None, ""):
+                return value
+    return None
+
+
+def parse_memory_bytes(value):
+    if isinstance(value, (int, float)):
+        return float(value)
+    match = re.search(
+        r"([0-9]+(?:\.[0-9]+)?)\s*(B|KB|MB|GB|TB|KIB|MIB|GIB|TIB)\b",
+        str(value), re.I
+    )
+    if not match:
+        return None
+    units = {
+        "B": 1, "KB": 1000, "MB": 1000**2, "GB": 1000**3, "TB": 1000**4,
+        "KIB": 1024, "MIB": 1024**2, "GIB": 1024**3, "TIB": 1024**4,
+    }
+    return float(match.group(1)) * units[match.group(2).upper()]
+
+
+def normalize_cpu(value):
+    return re.sub(r"\s+", " ", str(value)).strip().lower()
+
+
+def parse_timestamp(meta):
+    stamp = meta.get("report_timestamp") if isinstance(meta, dict) else None
+    if not stamp:
+        return "unknown", None
+    try:
+        parsed = datetime.datetime.fromisoformat(str(stamp).replace("Z", "+00:00"))
+        if parsed.tzinfo is None:
+            parsed = parsed.replace(tzinfo=datetime.timezone.utc)
+        age = (datetime.datetime.now(datetime.timezone.utc) -
+               parsed.astimezone(datetime.timezone.utc)).total_seconds() / 86400
+        if age < -1:
+            return "future_or_invalid", age
+        if age > 30:
+            return "stale", age
+        return "fresh", age
+    except (TypeError, ValueError, OverflowError):
+        return "invalid", None
+
+
+def main():
+    with open(sys.argv[1], encoding="utf-8") as stream:
+        host = json.load(stream)
+    with open(sys.argv[2], encoding="utf-8") as stream:
+        report = json.load(stream)
+
+    data = report.get("data", {}) if isinstance(report, dict) else {}
+    flat = flatten(data)
+    host_hw = host.get("hardware", {})
+    host_net = host.get("network", {})
+    host_system = host.get("system", {})
+
+    checks = []
+    hardware_checks = []
+
+    # IP is deliberately advisory: NodeQuality masks it in downloadable ZIPs.
+    host_ip = host_net.get("public_ipv4")
+    report_ip = first_value(flat, path_suffixes=("head.ip", "ipv4", "ip_address"))
+    ip_match = None
+    ip_state = "unavailable"
+    if report_ip not in (None, ""):
+        report_ip = str(report_ip).strip()
+        if "*" in report_ip or "x" in report_ip.lower():
+            ip_state = "redacted"
+            try:
+                prefix = report_ip.split("*", 1)[0].rstrip(".")
+                ip_match = bool(host_ip and prefix and str(host_ip).startswith(prefix + "."))
+                if report_ip.endswith("*.*") and prefix.count(".") == 1:
+                    ip_match = bool(host_ip and str(host_ip).startswith(prefix + "."))
+            except (AttributeError, TypeError):
+                ip_match = None
+        else:
+            ip_state = "visible"
+            ip_match = bool(host_ip and str(host_ip).strip() == report_ip)
+        checks.append({
+            "field": "IPv4", "host": host_ip, "report": report_ip,
+            "match": ip_match, "role": "advisory", "visibility": ip_state
+        })
+
+    # CPU model, core count and memory are independent hardware signals.
+    host_cpu = host_hw.get("cpu_model")
+    report_cpu = first_value(flat, path_suffixes=("cpu.model", "cpu.model_name", "processor.model"))
+    if host_cpu and report_cpu:
+        match = normalize_cpu(host_cpu) == normalize_cpu(report_cpu)
+        item = {"field": "CPU model", "host": host_cpu, "report": report_cpu, "match": match}
+        checks.append(item)
+        hardware_checks.append(item)
+
+    host_cores = host_hw.get("cpu_cores")
+    report_cores = first_value(
+        flat,
+        path_suffixes=("cpu.topology.cores", "cpu.cores", "cpu_cores", "cpu.cores_per_socket")
+    )
+    if host_cores is not None and report_cores is not None:
+        numbers = re.findall(r"\d+", str(report_cores))
+        if numbers:
+            match = int(numbers[0]) == int(host_cores)
+            item = {"field": "CPU cores", "host": host_cores, "report": report_cores, "match": match}
+            checks.append(item)
+            hardware_checks.append(item)
+
+    host_memory = host_hw.get("memory_bytes")
+    report_memory = first_value(flat, path_suffixes=("memory.summary.total", "memory.total"))
+    if host_memory is not None and report_memory not in (None, ""):
+        parsed_memory = parse_memory_bytes(report_memory)
+        if parsed_memory is not None:
+            delta = abs(parsed_memory - int(host_memory)) / max(int(host_memory), 1)
+            match = delta <= 0.20
+            item = {
+                "field": "memory bytes", "host": host_memory,
+                "report": report_memory, "match": match,
+                "difference_percent": round(delta * 100, 2)
+            }
+            checks.append(item)
+            hardware_checks.append(item)
+
+    advisory_checks = []
+    host_virt = str(host_system.get("virtualization") or "").strip().lower()
+    report_virt = first_value(flat, path_suffixes=("os.virtualization.type", "virtualization.type"))
+    if host_virt and report_virt:
+        report_virt = str(report_virt).strip().lower()
+        advisory_checks.append({
+            "field": "virtualization", "host": host_virt, "report": report_virt,
+            "match": host_virt == report_virt
+        })
+
+    matched_hardware = sum(1 for item in hardware_checks if item["match"])
+    mismatched_hardware = [item for item in hardware_checks if not item["match"]]
+    has_cpu_or_cores = any(item["field"] in ("CPU model", "CPU cores") and item["match"]
+                           for item in hardware_checks)
+
+    if mismatched_hardware:
+        status = "mismatch"
+    elif matched_hardware >= 2 and has_cpu_or_cores:
+        status = "matched"
+    else:
+        status = "unverifiable"
+
+    meta = data.get("_meta", data) if isinstance(data, dict) else {}
+    freshness, age_days = parse_timestamp(meta)
+    trusted = status == "matched" and freshness == "fresh"
+
+    result = {
+        "status": status,
+        "checks": checks,
+        "advisory_checks": advisory_checks,
+        "hardware_signals_matched": matched_hardware,
+        "hardware_signals_required": 2,
+        "identity_policy": "at least two matching hardware signals including CPU model or core count; IP and virtualization are advisory",
+        "freshness": freshness,
+        "report_age_days": round(age_days, 2) if age_days is not None else None,
+        "trusted_for_report_derived_diagnosis": trusted,
+        "maximum_report_age_days": 30
+    }
+    output = json.dumps(result, ensure_ascii=False, indent=2)
+    if len(sys.argv) > 3:
+        with open(sys.argv[3], "w", encoding="utf-8") as stream:
+            stream.write(output)
+    print(output)
+    return 0 if trusted else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
