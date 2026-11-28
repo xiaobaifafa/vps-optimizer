@@ -54,7 +54,12 @@ def parse_memory_bytes(value):
 
 
 def normalize_cpu(value):
-    return re.sub(r"\s+", " ", str(value)).strip().lower()
+    """Normalize vendor trademark and generic CPU labels without erasing model IDs."""
+    normalized = str(value).lower()
+    normalized = re.sub(r"\(\s*(?:r|tm)\s*\)|[®™]", " ", normalized)
+    normalized = re.sub(r"\b(?:cpu|processor)\b", " ", normalized)
+    normalized = re.sub(r"[^a-z0-9.]+", " ", normalized)
+    return re.sub(r"\s+", " ", normalized).strip()
 
 
 def parse_timestamp(meta):
