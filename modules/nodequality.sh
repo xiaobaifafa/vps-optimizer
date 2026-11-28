@@ -1,29 +1,37 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 nodequality_choose_report(){
-  printf '\nNodeQuality 报告来源：\n  1) 提交已有分享链接\n  2) 自动运行 NodeQuality 测试\n  3) 导入本地报告文件\n选择 [1/2/3]：'
-  read -r NQ_MODE
-  case "$NQ_MODE" in
-    1)
-      printf '请输入 NodeQuality 分享链接：'; read -r NQ_URL
-      [[ "$NQ_URL" =~ ^https://nodequality\.com/r/[A-Za-z0-9_-]+/?$ ]] || { warn '分享链接格式不符合预期'; return 1; }
-      nodequality_fetch_shared "$NQ_URL" "$RUN_DIR/nodequality"
-      ;;
-    2) nodequality_run "$RUN_DIR/nodequality" ;;
-    3)
-      printf '请输入本地报告文件路径：'; read -r NQ_FILE
-      [[ -f "$NQ_FILE" || -d "$NQ_FILE" ]] || { warn '文件或目录不存在'; return 1; }
-      if [[ -d "$NQ_FILE" ]]; then
-        NQ_REPORT="$NQ_FILE"
-      else
-        local imported
-        imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
-        cp -- "$NQ_FILE" "$imported"
-        NQ_REPORT="$imported"
-      fi
-      ;;
-    *) warn '无效选择'; return 1 ;;
-  esac
+  printf '\nNodeQuality 报告来源：\n  1) 提交已有分享链接\n  2) 自动运行 NodeQuality 测试\n  3) 导入本地报告文件\n'
+  while true; do
+    printf '选择 [1/2/3]：'
+    read -e -r NQ_MODE
+    case "$NQ_MODE" in
+      1)
+        printf '请输入 NodeQuality 分享链接：'
+        read -e -r NQ_URL
+        [[ "$NQ_URL" =~ ^https://nodequality\.com/r/[A-Za-z0-9_-]+/?$ ]] || { warn '分享链接格式不符合预期'; continue; }
+        nodequality_fetch_shared "$NQ_URL" "$RUN_DIR/nodequality"
+        return $?
+        ;;
+      2) nodequality_run "$RUN_DIR/nodequality"; return $? ;;
+      3)
+        printf '请输入本地报告文件路径：'
+        read -e -r NQ_FILE
+        [[ -f "$NQ_FILE" || -d "$NQ_FILE" ]] || { warn '文件或目录不存在，请重新输入'; continue; }
+        if [[ -d "$NQ_FILE" ]]; then
+          NQ_REPORT="$NQ_FILE"
+        else
+          local imported
+          imported="$RUN_DIR/nodequality-import-$(basename -- "$NQ_FILE")"
+          cp -- "$NQ_FILE" "$imported"
+          NQ_REPORT="$imported"
+        fi
+        return 0
+        ;;
+      q|Q) warn '用户取消 NodeQuality 报告选择'; return 1 ;;
+      *) warn '无效选择，请输入 1、2、3 或 q 取消' ;;
+    esac
+  done
 }
 nodequality_fetch_shared(){
   local url="$1" dest="$2" archive="$2/nodequality-record.zip"
@@ -57,14 +65,13 @@ nodequality_run(){
   python3 "$ROOT_DIR/tools/prepare_nodequality.py" "$script" || return 1
   chmod 700 "$script"
   printf '\n即将执行 NodeQuality 官方脚本（第三方代码），请先检查：%s\n确认执行请输入 RUN：' "$script"
-  read -r approval
+  read -e -r approval
   [[ "$approval" == RUN ]] || { warn '用户取消 NodeQuality 执行'; return 1; }
   chmod 700 "$script"
   set +e
   (cd "$dest" && bash "$script") 2>&1 | tee "$run_log"
   rc=${PIPESTATUS[0]}
   set -e
-  # Upstream cleanup currently exits with status 1; determine whether it emitted a public report URL.
   share_url="$(grep -Eo 'https://nodequality\.com/r/[A-Za-z0-9_-]+' "$run_log" | tail -n1 || true)"
   if [[ -n "$share_url" ]]; then
     if nodequality_fetch_shared "$share_url" "$dest/shared-report"; then
