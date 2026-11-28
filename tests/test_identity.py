@@ -95,6 +95,20 @@ class IdentityTests(unittest.TestCase):
         self.assertNotEqual(rc, 0)
         self.assertEqual(result["status"], "mismatch")
 
+    def test_cpu_vendor_marks_and_generic_cpu_label_are_ignored(self):
+        host = self.sample_host()
+        host["hardware"]["cpu_model"] = "Intel(R) Xeon(R) Platinum 8369B CPU @ 2.90GHz"
+        report = self.sample_report()
+        report["data"]["hardware_quality"]["CPU"]["model"] = (
+            "Intel Xeon Platinum 8369B @ 2.90GHz"
+        )
+        rc, result = self.run_check(host, report)
+        self.assertEqual(rc, 0)
+        cpu = next(item for item in result["checks"] if item["field"] == "CPU model")
+        self.assertTrue(cpu["match"])
+        self.assertEqual(result["status"], "matched")
+        self.assertTrue(result["trusted_for_report_derived_diagnosis"])
+
     def test_cpu_mismatch_fails_identity(self):
         host = self.sample_host()
         report = self.sample_report()
